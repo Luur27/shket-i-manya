@@ -6,6 +6,7 @@
 const S = window.SCENES_API, CFG = S.CONFIG, WD = window.WORLD;
 const $ = id => document.getElementById(id);
 const KEY = 'shket-manya:v1';
+const TOYS = STUDIO.toys;
 const AWAY_MS = 2 * 60 * 1000;           // вернулась позже, чем через 2 минуты, — новая сцена
 
 /* отладка: ?scene=box&variant=resolved&tod=night&date=2026-11-19&away=40&all=1&reset=1&room=kitchen */
@@ -78,7 +79,7 @@ try {
   if (!window.THREE) throw new Error('no three');
   WD.init(stage);
 } catch (e) {
-  stage.innerHTML = '<p class="nogl">Чтобы Шкет, Маня и Пингвин появились, нужен браузер с 3D (WebGL). Открой страницу в Safari или Chrome.</p>';
+  stage.innerHTML = '<p class="nogl">Чтобы Шкет, Маня, Пингвин и Бобер появились, нужен браузер с 3D (WebGL). Открой страницу в Safari или Chrome.</p>';
   return;
 }
 WD.setOutfit(state.outfit);
@@ -91,7 +92,7 @@ const day = HOME.init({
   state, save, S, stage, say, now, photo:()=>takePhoto(true), caption: (label,text,buttons)=>setCaption(label,text,{buttons}), home:()=>show(false), inGame:()=>mode==='home',
   scene(id,setup) {
     roomChange++; curtain.classList.remove('on'); if(state.bedSince)day.wake(); closeTray(); room=id; mode='home'; game=cook=bath=null;
-    setChrome(todOf(now())); WD.stage(setup,ctxNow({}),room); renderBar();
+    setChrome(todOf(now())); WD.stage(setup,ctxNow({}),room); renderBar();updateBadge();
   },
   cook: guest => enterRoom('kitchen',()=>startCook(guest)),
   readyDish: () => room==='kitchen' && cook?.step==='serve' ? cook.recipe.name : '',
@@ -135,10 +136,11 @@ function show(fade) {
   if (fade) { stage.classList.remove('fade'); void stage.offsetWidth; stage.classList.add('fade'); }
   const note = sc.note ? sc.note(ctx) : '';
   const film = S.FILMS[sc.film || sc.id];
-  const buttons=film ? [['film','Смотреть мультик']] : sc.activity ? [['join-story','Присоединиться']] : [['day-needs',day.invitation()]];
+  const buttons=sc.winter ? [['winter-story',sc.cta]] : film ? [['film','Смотреть мультик']] : sc.activity ? [['join-story','Присоединиться']] : [['day-needs',day.invitation()]];
   const host=day.studio.featured();
-  if(host && !film)buttons.push(['ask-'+host,S.WHO[host].name+' зовёт']);
-  setCaption(state.cur.label, state.cur.variant && sc.resolved ? sc.resolved.text(ctx) : sc.text(ctx), {isNew:state.cur.isNew,note,sign:ctx.sign,buttons});
+  if(sc.winter)buttons.push(['winter','Зимний дом']);
+  if(host && !film && !sc.winter)buttons.push(['ask-'+host,S.WHO[host].name+' зовёт']);
+  setCaption(sc.winter?sc.title:state.cur.label, state.cur.variant && sc.resolved ? sc.resolved.text(ctx) : sc.text(ctx), {isNew:state.cur.isNew,note,sign:ctx.sign,buttons});
   const days = S.daysTogether(now());
   $('together').textContent = `вместе ${days} ${S.plural(days, ['день', 'дня', 'дней'])}`;
   renderBar();
@@ -155,7 +157,7 @@ function restage() {
   else S.LAYOUT[room](WD);
 }
 
-/* ---------- комнаты: план квартиры, переход со шторкой, трое заходят по очереди ---------- */
+/* ---------- комнаты: план квартиры, переход со шторкой, игрушки заходят по очереди ---------- */
 const curtain = $('curtain');
 function enterRoom(id, afterEntry) {
   const r = S.ROOMS.find(x => x.id === id);
@@ -174,7 +176,7 @@ function enterRoom(id, afterEntry) {
     setChrome(ctx.tod);
     WD.stage(S.LAYOUT[id], ctx, id);
     if (id === 'balcony') WD.room.plants(state.plants);
-    setCaption(r.name, r.text);
+    roomCaption();
     renderBar();
     if(afterEntry){curtain.classList.remove('on');afterEntry();return;}
     WD.walkIn(() => {
@@ -194,14 +196,15 @@ const ROOM_ICON = {
 };
 function renderRooms() {
   $('roomGrid').innerHTML = S.ROOMS.map(r => `<button class="room-card${r.id === room ? ' here' : ''}${r.ready ? '' : ' soon'}" type="button" data-room="${r.id}" ${r.ready ? '' : 'disabled'}>
-    <svg viewBox="-24 -24 48 48" aria-hidden="true">${ROOM_ICON[r.id]}</svg><b>${r.name}</b><span>${r.id === room ? 'вы здесь' : r.ready ? 'зайти' : 'скоро'}</span></button>`).join('');
+    <svg viewBox="-24 -24 48 48" aria-hidden="true">${ROOM_ICON[r.id]}</svg><b>${r.name}</b><span>${r.id===room && (mode==='scene'||mode==='home') ? 'собрать всех' : r.id === room ? 'вы здесь' : r.ready ? 'зайти' : 'скоро'}</span></button>`).join('');
 }
+$('btnWinter').onclick=()=>day.winter.menu();
 $('btnRooms').addEventListener('click', () => { renderRooms(); $('rooms').hidden = false; });
 $('roomsClose').addEventListener('click', () => { $('rooms').hidden = true; });
 $('roomGrid').addEventListener('click', e => {
   const b = e.target.closest('[data-room]');
   if (!b) return;
-  if (b.dataset.room === room) { $('rooms').hidden = true; return; }
+  if (b.dataset.room === room && mode!=='scene' && mode!=='home') { $('rooms').hidden = true; return; }
   enterRoom(b.dataset.room);
 });
 
@@ -267,13 +270,21 @@ $('bar').addEventListener('click', e => {
 
 /* ---------- какая сцена выпадет ---------- */
 function pickScene(ctx) {
+  if(WINTER.special(ctx.now) && !state.seen.ourDecember){
+    state.specialDay=dayKey(ctx.now);return 'ourDecember';
+  }
   if (ctx.first) return 'hello';
   if (state.walkOut) return 'back';          // кто-то ушёл гулять — в следующий раз он возвращается
   if (!state.seen.vetaDoll) return 'vetaDoll';   // знакомство с плюшевой Ветой — в первый же заход
   const today = dayKey(ctx.now);
   const specials = S.SCENES.filter(s => s.rarity === 'special' && s.when(ctx));
   if (specials.length && state.specialDay !== today) { state.specialDay = today; return specials[0].id; }
+  if(!state.seen.bigBrother)return 'bigBrother';
   if(day.studio.getPending())return 'handmadeNap';
+  if(!S.byId[state.cur?.id]?.winter){
+    const surprise=WINTER.next(state,ctx.now);
+    if(surprise)return surprise;
+  }
   const pool = S.SCENES.filter(s => s.rarity !== 'special' && s.id !== 'hello' && s.when(ctx) && !(state.cur && s.id === state.cur.id));
   if (!pool.length) return 'cuddle';
   const surprises=pool.filter(s=>s.activity && !state.seen[s.id]);
@@ -290,6 +301,7 @@ function pickScene(ctx) {
 }
 function arrive() {
   if (cinema.isOpen()) return;
+  day.winter.refresh();
   const selfServed=day.tidyAfterAbsence();
   // После отзыва серии сохранённая текущая сцена может больше не входить в каталог.
   if (state.cur && !S.byId[state.cur.id]) {
@@ -315,25 +327,27 @@ function arrive() {
     else if(mode!=='sleep'){toggleSleep();}
     return;
   }
-  if (premiere || !state.cur || away > AWAY_MS) {
+  const surpriseDue = WINTER.special(now()) && !state.seen.ourDecember;
+  if (premiere || surpriseDue || !state.cur || away > AWAY_MS || (mode==='scene' && !state.seen.bigBrother && state.seen.vetaDoll && !state.walkOut && state.cur?.id!=='ourDecember')) {
     const first = !state.cur;
     const ctx = ctxNow({ away, first });
     const id = premiere ? S.FILM.id : pickScene(ctx);
     if(S.byId[id].activity)state.firstHomeReturn=true;
     const isNew = !state.seen[id];
     if (isNew) { state.seen[id] = t; state.fresh.push(id); }
+    WINTER.remember(state,id);
     state.visits++;
     // «Ушли гулять»: запоминаем, кто ушёл, — в следующий раз он вернётся с подарком
     let variant = id==='handmadeNap'?day.studio.takeRest():'';
-    if (id === 'walk') { variant = S.pick(['manya', 'shket', 'peng']); state.walkOut = variant; }
+    if (id === 'walk') { variant = S.pick(TOYS); state.walkOut = variant; }
     if (id === 'back') { variant = state.walkOut || 'shket'; state.walkOut = null; }
     state.cur = { id, at: t, label: premiere ? 'Премьера для Веты' : first ? 'Знакомство' : `Пока тебя не было · ${fmtAway(away)}`, variant, isNew, seed: Math.random(), away };
     state.last = t;
     save();
     show(true);
     if (premiere) openFilm();
-    else if(id!=='handmadeNap'){
-      if(selfServed)say('shket','Мы сами позавтракали! Те крошки под подушкой… это не мои.');
+    else if(id!=='handmadeNap' && !S.byId[id].winter){
+      if(selfServed)say(speaker(),'Мы сами позавтракали! Те крошки под подушкой… это не мои.');
       else if(!first)greet(S.HELLO);
     }
   } else {
@@ -378,14 +392,14 @@ function burst(id, n = 5) {
 function greet(pool) {
   setTimeout(() => {
     if (document.hidden) return;
-    say(S.pick(['shket', 'manya', 'peng']), fill(S.pick(pool)));
+    say(speaker(), fill(S.pick(pool)));
   }, 1100);
 }
-const TOYS = ['manya', 'shket', 'peng'];
+const speaker = () => S.pick(TOYS.filter(WD.visible)) || 'shket';
 /* за плюшевую Вету говорят игрушки — слов ей самой не придумываем */
 function talkVeta() {
   WD.react('veta', 'squish');
-  const who = S.pick(TOYS);
+  const who = speaker();
   say(who, mode === 'sleep' ? 'Тсс… Вета спит.' : fill(S.pick(S.VETA_TALK[who])));
 }
 function talk(id) {
@@ -405,7 +419,7 @@ function hug(id) {
   WD.react(id, 'squish'); burst(id, 6);
   if (id === 'veta') {
     if (mode !== 'sleep') TOYS.forEach((t, i) => setTimeout(() => WD.react(t, 'hop'), 150 + i * 150));
-    return say(S.pick(TOYS), mode === 'sleep' ? 'Тсс… Вета спит.' : fill(S.pick(S.VETA_HUG)));
+    return say(speaker(), mode === 'sleep' ? 'Тсс… Вета спит.' : fill(S.pick(S.VETA_HUG)));
   }
   if (mode === 'sleep') return say(id, fill(S.pick(S.SLEEPY)));
   if (id === 'peng') {
@@ -510,7 +524,7 @@ for(const [id,symbol] of Object.entries({oats:'🌾',curd:'🥣',berries:'🫐',
 const tray = $('tray'), items = $('items');
 let trayKind = null;
 const HINT = {
-  food: ['Перетащи вкусняшку на Шкета, Маню или Пингвина', 'Теперь тапни того, кого угощаем'],
+  food: ['Перетащи угощение на игрушку', 'Теперь тапни того, кого угощаем'],
   wear: ['Перетащи вещь на героя — наденется. Ещё раз — снимется', 'Теперь тапни того, кого наряжаем'],
   recipe: ['Что готовим? Выбери рецепт', 'Что готовим? Выбери рецепт'],
   ing: ['Перетащи продукты в миску', 'Теперь тапни по комнате — продукт упадёт в миску'],
@@ -583,7 +597,7 @@ items.addEventListener('click', e => {
 });
 
 function use(heroId, it) {
-  if (heroId === 'veta') say(S.pick(TOYS), S.VETA_NO[it.tray === 'wear' ? 'wear' : 'food']);
+  if (heroId === 'veta') say(speaker(), S.VETA_NO[it.tray === 'wear' ? 'wear' : 'food']);
   else if (it.tray === 'wear') wear(heroId, it.id); else feed(heroId, it.id);
   setPicked(null);
 }
@@ -612,9 +626,9 @@ function wear(id, item) {
   const def = wearList().find(w => w.id === item);
   const fit = Object.assign({}, state.outfit[id]);
   let on = true;
-  if (def.kind === 'none') { delete state.outfit[id]; delete state.homeItems[id+'bow']; on = false; }
+  if (def.kind === 'none') { delete state.outfit[id]; delete state.homeItems[id+'bow']; delete state.homeItems[id+'cap']; on = false; }
   else {
-    if (def.kind === 'hat') { if (fit.hat === item) { delete fit.hat; on = false; } else fit.hat = item; }
+    if (def.kind === 'hat') { delete state.homeItems[id+'cap']; if (fit.hat === item) { delete fit.hat; on = false; } else fit.hat = item; }
     else {
       if(def.kind==='bow')delete state.homeItems[id+'bow'];
       fit[def.kind] = !fit[def.kind]; on = fit[def.kind];
@@ -648,7 +662,7 @@ function chooseRecipe(id) {
 }
 function addIngredient(ing) {
   if (!cook || cook.step !== 'add') return;
-  const who = S.pick(['shket', 'manya', 'peng']);
+  const who = speaker();
   if (!cook.recipe.need.includes(ing)) { WD.react(who, 'squish'); say(who, S.pick(S.COOK_LINES.wrong)); setPicked(null); return; }
   if (cook.added.includes(ing)) { setPicked(null); return; }
   cook.added.push(ing);
@@ -705,7 +719,7 @@ function serveDish() {
   buttons.push(['eat','Угостить всех'],['more','Другой рецепт']);
   setCaption(cook.recipe.name,'Готово! Можно подавать к столу.',{buttons});
 }
-const DATIVE = {shket:'Шкету',manya:'Мане',peng:'Пингвину'};
+const DATIVE = {bober:'Бобру',shket:'Шкету',manya:'Мане',peng:'Пингвину'};
 function eatDish(personal=false) {
   if(cook?.step!=='serve')return;
   const session=cook, recipe=session.recipe;
@@ -744,10 +758,13 @@ function endCook() {
 }
 
 /* ---------- ванная, балкон, коридор, кладовая ---------- */
-const NAME = { manya: 'Маню', shket: 'Шкета', peng: 'Пингвина' };
+const NAME = { bober:'Бобра', manya: 'Маню', shket: 'Шкета', peng: 'Пингвина' };
 const L = S.ROOM_LINES;
 const today = () => dayKey(now());
-function roomCaption() { const r = S.ROOMS.find(x => x.id === room); setCaption(r.name, r.text); }
+function roomCaption() {
+  const r=S.ROOMS.find(x=>x.id===room);
+  setCaption(r.name,r.text,{buttons:room==='balcony'?[['snow-play','Снеговик и снежки']]:undefined});
+}
 function endRoomMode() {
   closeTray();
   mode = 'idle'; bath = null;
@@ -791,7 +808,7 @@ function dryOff() {
   say(id, L.bath.dry[id]);
   state.clean[id] = Date.now(); save();
   bath.step = 'done';
-  const done = { manya: 'Маня чистая и пушистая', shket: 'Шкет чистый и пушистый', peng: 'Пингвин чистый и пушистый' };
+  const done = { bober:'Бобер высох и распушился', manya: 'Маня чистая и пушистая', shket: 'Шкет чистый и пушистый', peng: 'Пингвин чистый и пушистый' };
   setCaption('Купаемся', `${done[id]}. Кого ещё?`, { buttons: [['again', 'Купать ещё'], ['endroom', 'Хватит']] });
 }
 function addDuck() {
@@ -836,14 +853,14 @@ function popOne() {
 }
 function callPigeon() {
   WD.room.pigeon(true);
-  ['manya', 'shket', 'peng'].forEach((id, i) => setTimeout(() => say(id, L.balcony.pigeon[id]), 300 + i * 1100));
+  TOYS.forEach((id, i) => setTimeout(() => say(id, L.balcony.pigeon[id]), 300 + i * 1100));
 }
 /* коридор: фото у зеркала в рамке-полароиде, сохранить в «Фото»; обнимашки */
 let photoBlob = null;
 function takePhoto(keepScene=false) {
   closeTray();
   if(!keepScene) S.LAYOUT.hall(WD);
-  ['manya', 'shket', 'peng'].forEach(id => WD.react(id, 'hop'));
+  TOYS.forEach(id => WD.react(id, 'hop'));
   say(S.pick(['manya', 'shket', 'peng']), S.pick(L.hall.photo));
   setTimeout(() => {
     stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash');
@@ -855,7 +872,7 @@ function takePhoto(keepScene=false) {
       g.fillStyle = '#fffdf8'; g.fillRect(0, 0, c.width, c.height);
       g.drawImage(img, 50, 50, 900, 1100);
       g.fillStyle = '#4a3428'; g.font = `56px Pangolin, 'Comic Sans MS', cursive`; g.textAlign = 'center';
-      g.fillText('Шкет, Маня и Пингвин', 500, 1235);
+      g.fillText(keepScene?'Для Веты':'Шкет, Маня, Пингвин и Бобер', 500, 1235, 895);
       g.fillStyle = '#a08a7a'; g.font = `36px Pangolin, 'Comic Sans MS', cursive`;
       g.fillText(now().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' }), 500, 1300);
       $('photoImg').src = c.toDataURL('image/jpeg', 0.9);
@@ -871,7 +888,7 @@ $('photoSave').addEventListener('click', async () => {
   if (!photoBlob) return;
   const file = new File([photoBlob], `shket-i-manya-${Date.now()}.jpg`, { type: 'image/jpeg' });
   try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Шкет, Маня и Пингвин' }); return; }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Шкет, Маня, Пингвин и Бобер' }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(photoBlob); a.download = file.name;
@@ -881,7 +898,7 @@ $('photoSave').addEventListener('click', async () => {
 function groupHug() {
   closeTray();
   S.hugSetup(WD);
-  ['manya', 'shket', 'peng'].forEach((id, i) => setTimeout(() => { WD.react(id, 'squish'); burst(id, 3); }, i * 250));
+  TOYS.forEach((id, i) => setTimeout(() => { WD.react(id, 'squish'); burst(id, 3); }, i * 250));
   say(S.pick(['manya', 'shket', 'peng']), fill(S.pick(L.hall.hug)));
   setTimeout(() => { if (room === 'hall' && mode === 'idle') S.LAYOUT.hall(WD); }, 4000);
 }
@@ -900,7 +917,7 @@ function openChest() {
     state.unlocked.push(next.id); save();
     const isFind=S.FINDS.includes(next);
     WD.room.chest(true, isFind?next:next.id);
-    setTimeout(() => { ['manya', 'shket', 'peng'].forEach(id => WD.react(id, 'hop')); say('manya', 'Ого! Это мне? Нам!'); }, 900);
+    setTimeout(() => { TOYS.forEach(id => WD.react(id, 'hop')); say('manya', 'Ого! Это мне? Нам!'); }, 900);
     if(isFind)setCaption('Кладовая',`Нашлась вещица — ${next.name.toLowerCase()}! Выбери, кому её подарить.`,{buttons:[['finds','Посмотреть находки']]});
     else setCaption('Кладовая', `В сундуке — ${next.name.toLowerCase()}! Теперь это есть в гардеробе: жми «Нарядить».`);
   } else {
@@ -959,6 +976,9 @@ $('gameBtns').addEventListener('click', e => {
   if (!b) return;
   const act = b.dataset.act;
   if(mode==='home')return day.action(act);
+  if(act==='winter')return day.winter.menu();
+  if(act==='winter-story')return day.winter.story(state.cur.id,true);
+  if(act==='snow-play')return day.winter.snow();
   if(act==='care-menu')return day.menu();
   if(act==='finds')return day.shelf();
   if(act==='studio-sew')return day.studio.fromChest();
@@ -997,12 +1017,15 @@ $('gameBtns').addEventListener('click', e => {
 /* как у Веты: Маня и Шкет у подушки, Пингвин в ногах — а утром он, конечно, на полу */
 function bedSetup(W){
   S.sleepSetup(W);
-  if(state.bedCompanion==='peng'){
-    W.pose('peng',{x:-1.08,z:-.72,s:.62,ry:.35,eyes:'closed',anim:'sleep'});
-    W.pose('manya',{x:-.50,z:.83,s:.67,lie:'side',eyes:'closed',anim:'sleep'});
+  if(state.bedCompanion==='bober'){
+    S.brothers(W,.52,{x:.98,z:-.08,y:W.TOP+.45,eyes:'closed',anim:'sleep'},{x:.94,z:-.59,y:W.TOP+.14,ry:-2.46,eyes:'closed',anim:'sleep'});
+  }else if(state.bedCompanion==='peng'){
+    W.pose('peng',{x:-1.06,z:-.72,s:.98,ry:.35,eyes:'closed',anim:'sleep'});
+    W.pose('manya',{x:1.18,z:.26,y:W.TOP+.3,s:.55,ry:-.34,eyes:'closed',anim:'sleep'});
+    W.pose('shket',{x:.56,z:.12,y:W.TOP+.5,s:.55,ry:-1.3,eyes:'closed',anim:'sleep'});
   }else if(state.bedCompanion==='shket'){
-    W.pose('shket',{x:-.78,z:-.67,s:.74,ry:-.85,eyes:'closed',anim:'sleep'});
-    W.pose('manya',{x:.98,z:-.72,s:.8,ry:-.4,eyes:'closed',anim:'sleep'});
+    W.pose('shket',{x:-.96,z:-.67,s:.55,ry:-.85,eyes:'closed',anim:'sleep'});
+    W.pose('manya',{x:-1.32,z:-.31,s:.58,ry:.4,eyes:'closed',anim:'sleep'});
   }
   for(const id of TOYS){
     const pos=W.heroPos(id);
@@ -1044,6 +1067,7 @@ function fixMorning(id) {
   say(id, id === 'peng' ? 'Спасибо. Я не падал. Почти.' : S.pick(S.STAR));
   if (morning.shket && morning.peng) {
     mode = 'idle';
+    if(WINTER.special(now())&&!state.seen.ourDecember){arrive();return;}
     setTimeout(() => say('manya', fill('Доброе утро, {nick}!')), 1300);
     setCaption('Доброе утро', 'Все на месте. Шкет и Пингвин делают вид, что ничего не было.');
   } else {
@@ -1115,9 +1139,9 @@ function renderDetail(id) {
   $('albumClose').textContent = 'Назад';
   const isFilm = !!S.FILMS[id], linkedFilm = S.FILMS[s.film || id];
   albumBody.innerHTML = `<div class="detail${isFilm ? ' film-detail' : ''}"><div class="thumb">${thumbs[id] ? `<img src="${thumbs[id]}" alt="${s.title}">` : ''}</div><p class="story">${s.text(ctx)}</p>${linkedFilm ? `<button class="pill wide" type="button" data-film="${linkedFilm.id}">Смотреть мультик</button>` : ''}</div>`;
-  if(s.activity && state.seen[id]){
+  if((s.activity || s.winter) && state.seen[id]){
     const replay=document.createElement('button');replay.type='button';replay.className='pill wide';
-    replay.textContent='Разыграть снова';replay.onclick=()=>{album.hidden=true;finishSnaps();day.story(id);};
+    replay.textContent='Разыграть снова';replay.onclick=()=>{album.hidden=true;finishSnaps();if(s.winter)day.winter.story(id);else day.story(id);};
     albumBody.firstElementChild.append(replay);
   }
   album.scrollTop = 0;
@@ -1173,6 +1197,8 @@ setInterval(() => {
   if (document.hidden) return;
   state.last = Date.now();
   save();
+  if(mode==='scene' && album.hidden && $('rooms').hidden && $('daySheet').hidden && tray.hidden &&
+      WINTER.special(now())&&!state.seen.ourDecember){arrive();return;}
   if (mode === 'scene' && document.body.dataset.tod !== todOf(now()) && album.hidden) show(false);
 }, 15000);
 
@@ -1183,7 +1209,7 @@ Promise.race([fontReady, new Promise(r => setTimeout(r, 1500))]).then(() => {
   if (q.get('room') && q.get('room') !== 'bedroom') enterRoom(q.get('room'));
 });
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* без офлайна тоже работает */ });
 }
 })();

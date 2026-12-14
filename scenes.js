@@ -72,6 +72,7 @@ const years = n => `${n} ${plural(n, ['год', 'года', 'лет'])}`;
 
 /* кто ушёл гулять: как про него сказать, что в записке и что принёс (юзер иногда прячет игрушки и говорит Вете, что они ушли гулять) */
 const WHO = {
+  bober: { name: 'Бобер', went:'ушёл', back:'вернулся', left:'оставил', brought:'принёс', note:'Проверю, не скользко ли у подъезда. Шкета с собой не беру', noteLines:['Скоро буду.', 'Шкет, сиди дома.', 'Бобер'], gift:'самую большую мандаринку', giftKind:'tangerine' },
   manya: { name: 'Маня', went: 'ушла', back: 'вернулась', left: 'оставила', brought: 'принесла', note: 'Ушла гулять, вернусь к ужину', noteLines: ['Ушла гулять,', 'вернусь к ужину.', '   Маня'], gift: 'цветочек', giftKind: 'flower' },
   shket: { name: 'Шкет', went: 'ушёл', back: 'вернулся', left: 'оставил', brought: 'принёс', note: 'Ушёл гулять, вернусь к ужину', noteLines: ['Ушёл гулять,', 'вернусь к ужину.', '   Шкет'], gift: 'мандаринку прямо с дерева', giftKind: 'tangerine' },
   peng: { name: 'Пингвин', went: 'ушёл', back: 'вернулся', left: 'оставил', brought: 'принёс', note: 'Ушёл гулять. Не скучайте. Ну, можно чуть-чуть', noteLines: ['Ушёл гулять.', 'Не скучайте.', 'Ну, чуть-чуть можно.'], gift: 'камушек в форме сердечка', giftKind: 'stone' },
@@ -408,10 +409,8 @@ const SCENES = [
     },
     setup: (W, c) => {
       const who = WHO[c.variant] ? c.variant : 'shket';
-      W.pose(who, { visible: false });
-      const others = ['manya', 'shket', 'peng'].filter(h => h !== who);
-      W.pose(others[0], { eyes: 'wide' });
-      W.pose(others[1], { eyes: 'wide' });
+      family(W);
+      W.pose(who,{visible:false});
       W.P.note(0.05, 0.3, WHO[who].noteLines, 0.12);   // ближе к центру кровати: передний край закрывает свёрнутое одеяло
     },
   },
@@ -424,7 +423,7 @@ const SCENES = [
     },
     setup: (W, c) => {
       const who = WHO[c.variant] ? c.variant : 'shket';
-      ['manya', 'shket', 'peng'].forEach(h => W.pose(h, h === 'shket' ? { eyes: 'happy', ry: -1.4 } : { eyes: 'happy' }));
+      family(W);
       const p = W.heroPos(who);
       W.P.souvenir(WHO[who].giftKind, p.x + (who === 'peng' ? -0.5 : 0.5), Math.min(p.z + 0.2, 0.35));
       W.P.hearts([[p.x, 1.9, p.z]]);
@@ -465,10 +464,10 @@ const SCENES = [
     note: c => `С Новым годом, ${c.nick}! Пусть он будет тёплым, как Маня, и сладким, как мандаринки Шкета.`,
     setup: W => {
       W.sky({ snow: true });
-      W.P.tree(-1.75, -0.55);
-      W.pose('manya', { x: -0.65, eyes: 'happy', arms: ['down', 'wave'], hat: 'santa' });
-      W.pose('shket', { x: 0.15, eyes: 'happy', hat: 'santa' });
-      W.pose('peng', { eyes: 'happy', hat: 'santa' });
+      W.P.fir(-1.17,-.55,1.27);
+      W.pose('manya',{x:-.78,z:.26,s:.59,eyes:'happy',arms:['down','wave'],hat:'santa'});
+      W.pose('peng',{x:.06,z:-.46,s:1.01,eyes:'open',hat:'santa'});
+      brothers(W,.445,{x:.16,z:.29,hat:'santa',eyes:'happy'},{x:1.13,z:.02,hat:'santa'});
     },
   },
   {
@@ -517,11 +516,12 @@ function hideSetup(spot) {
 /* ---------- уложить спать: как у Веты — она посередине, Маня и Шкет у подушки, Пингвин в ногах ---------- */
 function sleepSetup(W) {
   W.sky({ tod: 'night' });
-  W.pose('veta', { x: 0, z: -0.05, lie: 'back', tilt: 0.3, eyes: 'closed', anim: 'sleep' });
-  W.pose('manya', { x: -0.95, z: -0.75, ry: 0.5, eyes: 'closed', arms: ['hug', 'hug'], anim: 'sleep' });
-  W.pose('shket', { x: 0.8, z: -0.7, ry: -2.2, s: 0.8, eyes: 'closed', anim: 'sleep' });
+  W.pose('veta', { x: -.34, z: -.22, lie: 'back', tilt: 0.3, eyes: 'closed', anim: 'sleep' });
+  W.pose('manya', { x: -1.18, z: -0.71, ry: 0.5, s:.72, eyes: 'closed', arms: ['hug', 'hug'], anim: 'sleep' });
+  brothers(W,.55,{x:-.79,z:-.22,y:W.TOP+.483,ry:-1.19,eyes:'closed',anim:'sleep'},
+    {x:1.04,z:-.74,y:W.TOP+.193,ry:-2.26,eyes:'closed',anim:'sleep'});
   W.P.blanket();
-  W.pose('peng', { x: 0.3, z: 1.0, s: 0.62, lie: 'side', eyes: 'closed', anim: 'sleep' });
+  W.pose('peng', { x: .55, z: .94, s: .87, lie: 'side', eyes: 'closed', anim: 'sleep' });
   W.P.zzz(-0.75, 1.75, -0.6); W.P.zzz(0.15, 1.45, -0.7); W.P.zzz(0.75, 0.75, 1.0);
 }
 /* утро после сна: Вета потягивается, кудри растрёпаны; все раскиданы — Шкет звёздочкой пузом кверху,
@@ -530,14 +530,14 @@ function morningSetup(W, c) {
   const fixed = (c && c.fixed) || {};
   const done = fixed.shket && fixed.peng;
   W.sky({ tod: 'morning' });
-  W.pose('veta', done ? { x: -0.1, z: -0.7, hair: 'curly', eyes: 'happy', arms: ['wave', 'down'] }
-    : { x: -0.1, z: -0.7, hair: 'curly', eyes: 'closed', arms: ['up', 'up'] });
-  if (done) W.pose('manya', { eyes: 'happy' });
-  else W.pose('manya', { x: -0.75, z: -0.75, y: W.TOP + 0.02, s: 0.85, lie: 'side', eyes: 'closed', anim: 'sleep' });
-  if (fixed.shket) W.pose('shket', { ry: -1.4, eyes: 'happy' });
-  else W.pose('shket', { x: 0.35, z: 0.1, ry: 0.7, s: 0.8, lie: 'star', eyes: 'closed', anim: 'sleep' });
-  if (fixed.peng) W.pose('peng', { eyes: 'grumpy', flips: ['down', 'out'] });
-  else { W.pose('peng', { x: 0.75, y: -0.4, z: 1.6, s: 0.62, lie: 'side', eyes: 'grumpy' }); W.aim(-0.45); }
+  if(done){family(W);W.pose('veta',{x:.53,z:-.91,s:.87,hair:'curly',eyes:'happy'});return;}
+  W.pose('veta',{x:-.1,z:-.7,hair:'curly',eyes:'closed',arms:['up','up']});
+  W.pose('manya', { x: -0.75, z: -0.75, y: W.TOP + 0.02, s: 0.85, lie: 'side', eyes: 'closed', anim: 'sleep' });
+  if (fixed.shket) W.pose('shket', { x:.16,z:.33,s:.48,ry:-1.4,eyes:'happy' });
+  else W.pose('shket', { x: 0.35, z: 0.1, ry: 0.7, s: 0.48, lie: 'star', eyes: 'closed', anim: 'sleep' });
+  W.pose('bober',{x:-1.1,z:.27,s:1.2,ry:-1.34,eyes:'open'});
+  if (fixed.peng) W.pose('peng', { x:1.04,s:1.03,eyes: 'grumpy', flips: ['down', 'out'] });
+  else { W.pose('peng', { x: .79, y: -.4, z: 1.71, s: .85, lie: 'side', eyes: 'grumpy' }); W.aim(-0.45); }
 }
 
 /* ---------- квартира: комнаты, их раскладки и занятия ---------- */
@@ -549,63 +549,49 @@ const ROOMS = [
   { id: 'hall', name: 'Коридор', ready: true, text: 'Коридор. Большое зеркало — можно сфотографироваться всем вместе.' },
   { id: 'pantry', name: 'Кладовая', ready: true, text: 'Кладовая. Тут стоит сундук: каждый день в нём что-то новое.' },
 ];
-const LAYOUT = {
-  bedroom: W => { W.pose('veta', {}); W.pose('manya', {}); W.pose('shket', { ry: -1.4 }); W.pose('peng', {}); },
-  kitchen: W => {
-    W.pose('manya', { x: -0.95, z: -0.3, ry: 0.3 });
-    W.pose('shket', { x: -0.1, z: -0.2, ry: -1.57 });
-    W.pose('peng', { x: 0.95, z: -0.35, ry: -0.3 });
-  },
-  bath: W => {
-    W.pose('manya', { x: -1.05, z: 0.25, ry: 0.35 });
-    W.pose('shket', { x: 0.05, z: 0.55, ry: -1.5 });
-    W.pose('peng', { x: 1.1, z: 0.2, ry: -0.35 });
-  },
-  balcony: W => {
-    W.pose('manya', { x: -1.0, z: 0.0, ry: 0.3 });
-    W.pose('shket', { x: 0.0, z: 0.5, ry: -1.4 });
-    W.pose('peng', { x: 1.0, z: -0.05, ry: -0.3 });
-  },
-  hall: W => {
-    W.pose('manya', { x: -0.95, z: 0.0, ry: 0.3 });
-    W.pose('shket', { x: 0.05, z: 0.5, ry: -1.5 });
-    W.pose('peng', { x: 0.95, z: -0.05, ry: -0.3 });
-  },
-  pantry: W => {
-    W.pose('manya', { x: -1.15, z: -0.1, ry: 0.5 });
-    W.pose('shket', { x: -0.75, z: 0.75, ry: -0.6 });
-    W.pose('peng', { x: 1.1, z: -0.1, ry: -0.45 });
-  },
-};
-/* ванная: выбранный герой сидит в воде, остальные смотрят спереди */
+// В общих планах уменьшаем обоих братьев вместе, чтобы влезли в экран телефона.
+function brothers(W,scale,small,big) {
+  W.pose('shket',{ry:-1.18,...small,s:scale});
+  W.pose('bober',{ry:-1.95,...big,s:2.5*scale});
+}
+function family(W,room='bedroom',look='') {
+  const bath=room==='bath', kitchen=room==='kitchen', pantry=room==='pantry';
+  const atOven=look==='oven', happy=look==='dish';
+  const z=bath?.35:kitchen?-.39:-.19;
+  const eyes=atOven?'wide':happy?'happy':'open';
+  W.pose('manya',{x:bath?-1.16:pantry?-1.24:-1.23,z:z+(kitchen?.16:.32),ry:atOven?2.55:.36,s:.671,eyes,arms:happy?['up','up']:['down','down']});
+  W.pose('peng',{x:pantry?-.3:-.28,z:pantry?-.43:z-.08,ry:atOven?2.93:.12,s:bath?.97:1.04,eyes,flips:happy?['up','up']:['down','down']});
+  brothers(W,bath?.44:.51,
+    {x:pantry?-.83:.28,z:pantry?.95:bath?.95:kitchen?.04:.58,ry:atOven?1.31:-.86,eyes},
+    {x:pantry?1.05:1.045,z:pantry?-.41:bath?.28:atOven?.02:kitchen?-.15:-.19,ry:pantry?-2.65:atOven?2.47:-1.87,eyes});
+  if(room==='bedroom')W.pose('veta',{x:.50,z:-.91,s:.88,eyes:'happy'});
+}
+// Для питья и примерки подарка оставляем получателю свободное место перед камерой.
+function focusToy(W,id) {
+  STUDIO.toys.forEach(k=>W.pose(k,{visible:false}));
+  W.pose('veta',{visible:false});
+  W.pose(id,{x:0,z:-.34,eyes:'happy',s:id==='bober'?1.66:id==='shket'?.84:.88,
+    ry:id==='bober'||id==='shket'?-1.07:0});
+}
+const LAYOUT=Object.fromEntries(ROOMS.map(r=>[r.id,(W,c)=>{
+  family(W,r.id);
+  if(r.id==='bedroom' && c?.now && [11,0,1].includes(c.now.getMonth()))W.P.fir(-1.59,-.84,.98);
+}]));
 function bathSetup(id) {
-  const front = { manya: { x: -1.05, z: 0.3, ry: 0.4 }, shket: { x: 0.05, z: 0.55, ry: -1.5 }, peng: { x: 1.1, z: 0.25, ry: -0.4 } };
-  // в ванне Маня опускает ноги, а длинный Шкет ложится вдоль ванны — чтобы никто не торчал сквозь стенку
-  const tub = { manya: { ry: 0, legs: 'down', z: -0.9 }, shket: { ry: -0.25, s: 0.8 }, peng: { ry: 0, s: 0.75 } };
-  return W => ['manya', 'shket', 'peng'].forEach(h => {
-    if (h === id) W.pose(h, Object.assign({ x: 0, z: -0.8, y: W.TOP + 0.22, eyes: 'happy' }, tub[h]));
-    else W.pose(h, Object.assign({ eyes: 'open' }, front[h], id === 'shket' && h !== 'shket' ? {} : id !== 'shket' && h === 'shket' ? { x: id === 'manya' ? -0.6 : 0.6 } : {}));
-  });
+  return W=>{
+    const tub={manya:{ry:0,legs:'down',z:-.9},shket:{ry:-.25,s:.42},peng:{ry:0,s:.92},bober:{x:-.14,ry:0,s:1.06}};
+    W.pose(id,{x:0,z:-.8,y:W.TOP+.22,eyes:'happy',...tub[id]});
+    const others=STUDIO.toys.filter(k=>k!==id);
+    others.forEach((k,i)=>W.pose(k,{x:(i-1)*1.12,z:.52,ry:k==='shket'?-1.18:k==='bober'?-1.8:0,
+      s:k==='peng'?.85:k==='bober'?1.05:k==='shket'?(id==='bober'?.424:.42):.57}));
+  };
 }
-/* коридор: все вместе обнимаются посередине */
 function hugSetup(W) {
-  W.pose('manya', { x: -0.38, z: 0.0, ry: 0.55, eyes: 'happy', arms: ['hug', 'hug'] });
-  W.pose('peng', { x: 0.42, z: -0.05, ry: -0.55, eyes: 'happy', flips: ['down', 'out'] });
-  W.pose('shket', { x: 0.02, z: 0.45, ry: -1.57, eyes: 'happy' });
+  W.pose('manya',{x:-1.08,z:.18,s:.66,ry:.72,eyes:'happy',arms:['hug','hug']});
+  W.pose('peng',{x:-.32,z:-.22,s:1.09,eyes:'happy',flips:['out','out']});
+  brothers(W,.5,{x:.04,z:.56,eyes:'happy'},{x:.78,z:-.17,eyes:'happy'});
 }
-/* куда смотрят герои на кухне: на духовку (пока печётся) или на готовое блюдо */
-const KITCHEN_LOOK = {
-  oven: W => {
-    W.pose('manya', { x: -0.95, z: -0.3, ry: 2.6, eyes: 'wide' });
-    W.pose('shket', { x: -0.1, z: -0.2, ry: 2.4, eyes: 'wide' });
-    W.pose('peng', { x: 0.95, z: -0.35, ry: -2.6, eyes: 'wide' });
-  },
-  dish: W => {
-    W.pose('manya', { x: -0.95, z: -0.3, ry: 0.6, eyes: 'happy', arms: ['up', 'up'] });
-    W.pose('shket', { x: -0.1, z: -0.2, ry: -1.57, eyes: 'happy' });
-    W.pose('peng', { x: 0.95, z: -0.35, ry: -0.6, eyes: 'happy', flips: ['up', 'up'] });
-  },
-};
+const KITCHEN_LOOK = {oven:W=>family(W,'kitchen','oven'),dish:W=>family(W,'kitchen','dish')};
 const ENTER = {
   bedroom: ['Дома!', 'Моя подушка на месте?', 'Спальня — лучшая комната.'],
   kitchen: ['Чем пахнет?', 'Я помогу! Наверное.', 'Где тут холодильник?', 'Кухня! Моя любимая комната.'],
@@ -613,16 +599,16 @@ const ENTER = {
   balcony: ['Свежий воздух!', 'Смотри, как цветы подросли!', 'Голуби тут бывают. Я видел.'],
   hall: ['Мы куда-то идём?', 'Смотри, зеркало! Это мы!', 'Сфоткаемся?'],
   pantry: ['Тут темновато…', 'Что в сундуке?', 'Пахнет вареньем.'],
-  peng: ['Опять идти…', 'Я шёл последним. С достоинством.', 'Можно было и подождать пингвина.'],
+  peng: ['Опять идти…', 'Я шёл с достоинством. И в полный рост.', 'Можно было и подождать пингвина.'],
 };
 const INGREDIENTS = {
   flour: 'Мука', milk: 'Молоко', egg: 'Яйцо', tangerine: 'Мандаринка', clover: 'Клевер', carrot: 'Морковка', apple: 'Яблоко', fish: 'Рыбка',
 };
 const RECIPES = [
-  { id: 'pancakes', name: 'Блинчики', need: ['flour', 'milk', 'egg'], bake: true, likes: { shket: 2, manya: 2, peng: 1 } },
-  { id: 'pie', name: 'Мандариновый пирог', short: 'Пирог', need: ['flour', 'egg', 'tangerine'], bake: true, likes: { shket: 2, manya: 1, peng: 1 } },
-  { id: 'salad', name: 'Клеверный салат', short: 'Салат', need: ['clover', 'carrot', 'apple'], bake: false, likes: { shket: 1, manya: 2, peng: 0 } },
-  { id: 'fishcakes', name: 'Рыбные котлетки', short: 'Котлетки', need: ['fish', 'flour', 'egg'], bake: true, likes: { shket: 0, manya: 0, peng: 2 } },
+  { id: 'pancakes', name: 'Блинчики', need: ['flour', 'milk', 'egg'], bake: true, likes: { shket: 2, manya: 2, peng: 1, bober: 1 } },
+  { id: 'pie', name: 'Мандариновый пирог', short: 'Пирог', need: ['flour', 'egg', 'tangerine'], bake: true, likes: { shket: 2, manya: 1, peng: 1, bober: 1 } },
+  { id: 'salad', name: 'Клеверный салат', short: 'Салат', need: ['clover', 'carrot', 'apple'], bake: false, likes: { shket: 1, manya: 2, peng: 0, bober: 2 } },
+  { id: 'fishcakes', name: 'Рыбные котлетки', short: 'Котлетки', need: ['fish', 'flour', 'egg'], bake: true, likes: { shket: 0, manya: 0, peng: 2, bober: 0 } },
 ];
 const COOK_LINES = {
   add: {
@@ -638,10 +624,10 @@ const COOK_LINES = {
 
 const ROOM_LINES = {
   bath: {
-    into: { manya: 'Только не в глаза!', shket: 'Ванна! Мой любимый день!', peng: 'Наконец-то вода. Но тёплая…' },
+    into: { bober:'По одному. Шкет, я вижу, что ты уже в тапках.', manya: 'Только не в глаза!', shket: 'Ванна! Мой любимый день!', peng: 'Наконец-то вода. Но тёплая…' },
     scrub: ['Щекотно!', 'Пена!', 'Ещё за ушком!', 'Хи-хи!'],
     rinse: ['Брр!', 'Как дождик!', 'Фух!'],
-    dry: { manya: 'Я чистая и пушистая!', shket: 'Блестящая капибара готова.', peng: 'Свежий пингвин. Почти как из Антарктиды.' },
+    dry: { bober:'Теперь я ещё на полразмера больше.', manya: 'Я чистая и пушистая!', shket: 'Блестящая капибара готова.', peng: 'Свежий пингвин. Почти как из Антарктиды.' },
     duck: ['Уточка!', 'Кря!', 'Ещё одну!', 'Это моя уточка. Нет, моя!'],
     full: 'Ванна полна уточек!',
   },
@@ -650,7 +636,7 @@ const ROOM_LINES = {
     grown: ['Смотри, подросли!', 'Скоро будет цветок!', 'Распустился!', 'Красота!'],
     again: 'Сегодня уже поливали — подрастут завтра.',
     bubbles: ['Пузыри!', 'Лови!', 'Бульк!'],
-    pigeon: { manya: 'Голубь! Привет!', shket: 'Он ест наши крошки?', peng: 'А мне? Я тоже птица.' },
+    pigeon: { bober:'Пост есть пост. Крошки выданы.', manya: 'Голубь! Привет!', shket: 'Он ест наши крошки?', peng: 'А мне? Я тоже птица.' },
   },
   hall: {
     photo: ['Улыбочку!', 'Сыр!', 'Чур, я в центре!'],
@@ -671,7 +657,8 @@ const UNLOCKS = [
 
 /* ---------- реплики: {nick} / {Nick} — прозвище, выбирается заново на каждую реплику ---------- */
 const TALK = {
-  shket: ['Я не толстый, я плюшевый.', '{Nick}, ты пришла!', 'Я тебя ждал. Маня тоже, но меньше.', 'Мандаринку бы…', 'Можно я сегодня сплю в серединке?', 'Я храбрый. Я с тобой на капельницу ходил.', 'Погладь за ушком. Нет, за другим.',
+  bober: ['Да, я капибара. Документы потом поправим.', 'Шкет со мной. Куда же я без него.', 'Вета, ты пока отдыхай. За этим я присмотрю.', 'Слышишь тишину? Пойду проверю, что он там делает.'],
+  shket: ['Бобер, а куда мы идём? А теперь? А теперь?', 'Я не прилип. Я помогаю ему ходить!', 'Я не толстый, я плюшевый.', '{Nick}, ты пришла!', 'Я тебя ждал. Маня тоже, но меньше.', 'Мандаринку бы…', 'Можно я сегодня сплю в серединке?', 'Я храбрый. Я с тобой на капельницу ходил.', 'Погладь за ушком. Нет, за другим.',
     '{Nick} вернулась!', '{Nick}, почеши пузико. Ну пожалуйста.', 'Я без тебя мандарины считал. Их стало меньше.', 'Лучше тебя никого нет, {nick}.', '{Nick}, а ты меня сегодня возьмёшь с собой?',
     'Когда я падаю, всегда приземляюсь пузом кверху. Это талант.', 'Если я лежу звёздочкой — не трогай, я загораю.'],
   manya: ['Бе-е.', 'Шкет опять занял подушку.', 'Я овечка, мне можно спать днём.', '{Nick}, обними!', 'Я тебя ждала и считала овец. Сбилась на себе.', 'Шёрстка сегодня особенно мягкая. Проверь.', 'Я не трусиха, я осторожная.',
@@ -683,12 +670,14 @@ const TALK = {
 };
 /* обнимашки — долго держать палец на герое */
 const HUG = {
+  bober: ['Под крыло к Пингвину. Ко мне — под бок.', 'Подвинься, мелкий. Вете тоже место нужно.', 'Ну иди сюда. Держу.'],
   shket: ['Крепче! Я плюшевый, мне не больно.', 'Обнимашки! Мандаринка не нужна, я сам подарок.', 'Ещё секундочку, {nick}…'],
   manya: ['Бе-е-е! Обнимашки!', 'Самые тёплые обнимашки — от {nick}.', 'Не отпускай, {nick}.'],
   peng: ['Ладно. Только никому не говори.', '…ещё секундочку.', 'Я не плачу. Это снег.', 'Вот теперь я не одиночка.', 'Так и быть, {nick}. Обнимай.'],
 };
 /* плюшевая Вета: по тапу про неё говорят игрушки (за неё саму слов не придумываем) */
 const VETA_TALK = {
+  bober: ['Шкет, тихо. Она только прилегла.', 'Плед я уже принёс.'],
   manya: ['Похожа, правда? Я делала волосы — каждую прядку!', 'Это ты! Только плюшевая. Как мы.', 'Мы её обнимаем, когда ты уходишь.'],
   shket: ['Свитшот шил я. Собачку на груди тоже я прикрепил.', 'Она мягкая. Почти как ты, {nick}.', 'Я сплю рядом с ней. Как с тобой.'],
   peng: ['Колечко в нос делал я. Пришлось пожертвовать пуговицей.', 'Я лёг ей в ноги. По привычке. Не обсуждается.', 'Она меня ни разу не скинула с кровати. Пока.'],
@@ -700,11 +689,13 @@ const PENG_FIRST_HUG ='Меня… обняли? Меня?! Ладно. Это �
 const PENG_WARM = ['А обнимашки сегодня будут, {nick}?', 'Маня и Шкет позвали меня играть. Я, конечно, отказался. Сначала.',
   'Знаешь, быть подставкой для ног — это тоже быть рядом с тобой.', 'Я больше не одиночка. Но гордость при мне.', 'Я считаю обнимашки. Просто так, для статистики.'];
 const HUNGRY = {
+  bober: ['Нам на двоих, пожалуйста. Шкет свою порцию уже съел.', 'Пора обедать. Я накрою.'],
   shket: ['Я бы поел. Это намёк, {nick}.', 'Кажется, в животе урчит. Или это Маня.'],
   manya: ['Клевера бы…', 'Бе-е. Голодное бе-е, {nick}.'],
   peng: ['Рыбки не найдётся, {nick}? Спрашиваю для себя.', 'Пингвины тоже кушают, если что.'],
 };
 const PET = {
+  bober: ['За ухом. Вот так.', 'Шкет уверяет, что я распушился от важности.'],
   shket: ['Мррр… Капибары так не умеют, но я научился.', 'Ещё, {nick}! За ушком!', 'Всё, я растаял.'],
   manya: ['Ещё, ещё! Бе-е-е!', 'Шёрстка любит, когда её гладит {nick}.', 'Маня довольна.'],
   peng: ['Ладно. Можно. Только недолго.', '…ещё чуть-чуть, {nick}.', 'Я всё ещё обижен, но гладь.'],
@@ -715,11 +706,13 @@ const FOODS = [
   { id: 'cookie', name: 'Печенька' }, { id: 'watermelon', name: 'Арбуз' },
 ];
 const LIKES = {
+  bober: { tangerine:1, watermelon:1, cookie:2, clover:2, fish:0 },
   shket: { tangerine: 2, watermelon: 2, cookie: 1, clover: 1, fish: 0 },
   manya: { clover: 2, cookie: 2, watermelon: 1, tangerine: 0, fish: 0 },
   peng: { fish: 2, cookie: 1, watermelon: 1, tangerine: 0, clover: 0 },
 };
 const FEED = {
+  bober: {2:['Спасибо, Вета. Второе оставим мелкому.', 'Вот это я люблю.'],1:['Спасибо. Хорошо посидели.', 'Самое время подкрепиться.'],0:['Рыбку лучше Пингвину. Он её ждёт.']},
   shket: { 2: ['Ням! Ты лучшая, {nick}!', 'Ням. А ещё есть?', 'Вот это я понимаю — забота.'], 1: ['Сойдёт. Спасибо, {nick}.', 'Съел. Но мандаринка была бы лучше.'], 0: ['Рыбу? Капибаре? {Nick}, ну ты чего.'] },
   manya: { 2: ['Бе-е-е! Вкуснятина!', 'Ты меня знаешь, {nick}.', 'Самая вкусная еда — из твоих рук.'], 1: ['Спасибо, {nick}! Бе.', 'Вкусно. А обнимашку можно?'], 0: ['Маня вежливо отказалась.', 'Это к Шкету. Или к Пингвину.'] },
   peng: { 2: ['РЫБКА! Наконец-то меня кормят.', 'Вот. Вот это уважение.', 'Рыбка! Прощаю тебе ноги. Почти.'], 1: ['Ну… спасибо. Рыбка была бы лучше.', 'Съел. Но я всё ещё не подставка.'], 0: ['Пингвины такое не едят. Запомни, {nick}.'] },
@@ -730,11 +723,12 @@ const WEAR = [
   { id: 'none', name: 'Снять всё', short: 'Снять', kind: 'none' },
 ];
 const WEAR_LINES = {
+  bober: ['Сидит как надо.', 'Шкет, примерить можно. Растягивать нельзя.', 'На этикетке хоть размер правильный?'],
   shket: ['Я теперь важная капибара.', 'Сфоткай меня, {nick}!', 'Это мне? Ого.', 'Мне идёт? Скажи, что идёт.'],
   manya: ['Мне идёт? Бе-е!', 'Теперь я модная овечка.', 'Спасибо, {nick}! Покручусь перед зеркалом.'],
   peng: ['Наконец-то стиль.', 'Ладно, это я ношу.', 'Пингвин в образе. Не трогать.'],
 };
-const UNDRESS = { shket: 'Ну вот, был красивый…', manya: 'Бе. Без шапочки холодно.', peng: 'Верни. Мне шло.' };
+const UNDRESS = { bober:'Уберу на место. Шкет, я сказал на место.', shket: 'Ну вот, был красивый…', manya: 'Бе. Без шапочки холодно.', peng: 'Верни. Мне шло.' };
 const HIDE = {
   start: ['Шкет спрятался! Найдёшь?', 'Раз, два, три… Шкет спрятался!'],
   hot: ['Горячо!', 'Ой, совсем рядом!', 'Ещё чуть-чуть!'],
@@ -748,7 +742,7 @@ const WAKE = ['Доброе утро, {nick}!', 'Уже утро? Ура, {nick}
 const STAR = ['Я не упал. Я загорал.', 'Это поза для звёзд. А я — звезда.', 'Мир перевернулся. А, нет, это я.', 'Я так и планировал. Честно.'];
 
 window.SCENES_API = {
-  CONFIG, FILM, FILMS, SCENES, byId: Object.fromEntries(SCENES.map(s => [s.id, s])),
+  brothers, family, focusToy, CONFIG, FILM, FILMS, SCENES, byId: Object.fromEntries(SCENES.map(s => [s.id, s])),
   HIDE_SPOTS, hideSetup, sleepSetup, morningSetup, WHO, ROOMS, LAYOUT, KITCHEN_LOOK, ENTER, INGREDIENTS, RECIPES, COOK_LINES,
   bathSetup, hugSetup, ROOM_LINES, UNLOCKS,
   TALK, HUNGRY, PET, HUG, PENG_FIRST_HUG, PENG_WARM, VETA_TALK, VETA_HUG, VETA_NO, HELLO, FOODS, LIKES, FEED, WEAR, WEAR_LINES, UNDRESS, HIDE, SLEEPY, WAKE, STAR,

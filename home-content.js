@@ -83,11 +83,11 @@ S.SCENES.push(keepsakeRest);S.byId[keepsakeRest.id]=keepsakeRest;
 Object.assign(S.INGREDIENTS, { berries:'Ягоды', curd:'Творог', oats:'Хлопья' });
 Object.assign(S.COOK_LINES.add,{ berries:['Одну в миску, одну на пробу!'], curd:['Белые облачка!'], oats:['Хлопья шуршат, как дождик.'] });
 S.RECIPES.push(
-  {id:'turnovers',name:'Яблочные конвертики',short:'Конвертики',need:['apple','flour','egg'],bake:true,likes:{shket:2,manya:1,peng:1}},
-  {id:'curdcakes',name:'Сырники с ягодами',short:'Сырники',need:['curd','flour','egg','berries'],bake:true,likes:{shket:1,manya:2,peng:1}},
-  {id:'fishbake',name:'Рыбная запеканка',short:'Запеканка',need:['fish','carrot','milk','egg'],bake:true,likes:{shket:1,manya:1,peng:2}},
-  {id:'oatcookies',name:'Мандариновое овсяное печенье',short:'Печенье',need:['oats','tangerine','egg'],bake:true,likes:{shket:2,manya:2,peng:1}},
-  {id:'berrymilk',name:'Ягодный коктейль',short:'Коктейль',need:['berries','milk'],drink:true,likes:{shket:2,manya:2,peng:1}},
-  {id:'parfait',name:'Творожок с яблоком и ягодами',short:'Творожок',need:['curd','apple','berries'],likes:{shket:1,manya:2,peng:2}}
+  {id:'turnovers',name:'Яблочные конвертики',short:'Конвертики',need:['apple','flour','egg'],bake:true,likes:{shket:2,manya:1,peng:1,bober:2}},
+  {id:'curdcakes',name:'Сырники с ягодами',short:'Сырники',need:['curd','flour','egg','berries'],bake:true,likes:{shket:1,manya:2,peng:1,bober:2}},
+  {id:'fishbake',name:'Рыбная запеканка',short:'Запеканка',need:['fish','carrot','milk','egg'],bake:true,likes:{shket:1,manya:1,peng:2,bober:0}},
+  {id:'oatcookies',name:'Мандариновое овсяное печенье',short:'Печенье',need:['oats','tangerine','egg'],bake:true,likes:{shket:2,manya:2,peng:1,bober:2}},
+  {id:'berrymilk',name:'Ягодный коктейль',short:'Коктейль',need:['berries','milk'],drink:true,likes:{shket:2,manya:2,peng:1,bober:2}},
+  {id:'parfait',name:'Творожок с яблоком и ягодами',short:'Творожок',need:['curd','apple','berries'],likes:{shket:1,manya:2,peng:2,bober:1}}
 );
 })(window.SCENES_API);

@@ -9,14 +9,15 @@ window.STUDIO = (() => {
   const prints = {fish:['Рыбки','рыбками'],star:['Звёзды','звёздами'],berry:['Ягодки','ягодками'],
     moon:['Месяцы','месяцами'],heart:['Сердца','сердцами'],leaf:['Листочки','листочками'],
     capy:['Капибары','капибарами'],paw:['Лапки','лапками'],orange:['Мандарины','мандаринами']};
-  const kinds = {pillow:'Подушка', mat:'Плед', bow:'Бант'};
-  const toys = ['peng','manya','shket'];
+  const kinds = {pillow:'Подушка', mat:'Плед', bow:'Бант', cap:'Шапка с помпоном', globe:'Шар на ёлку'};
+  const toys = ['shket','manya','peng','bober'];
   const basic = ['cream','aqua','rose','fish','star','berry'];
   const extras = ['plum','moon','denim','heart','honey','leaf','moss','paw','cocoa','orange','capy'];
   const has=(obj,id)=>Object.hasOwn(obj,id);
   const stitchCount=10;
   function design(d){return d && has(kinds,d.kind) && has(fabrics,d.fabric) && has(prints,d.print);}
   function available(st,id){return basic.includes(id)||st.materials.includes(id);}
+  const isBedding=d=>d.kind==='mat'||d.kind==='pillow';
   function key(d){return ['made',d.owner,d.kind,d.fabric,d.print].join('-');}
   function item(d){
     return {id:key(d),kind:d.kind,fabric:d.fabric,color:fabrics[d.fabric][1],ink:fabrics[d.fabric][2],print:d.print,
@@ -37,8 +38,8 @@ window.STUDIO = (() => {
     if(st.draft!=null&&!validDraft(st.draft))return false;
     if(st.parked!==undefined&&(!Array.isArray(st.parked)||!st.parked.every(validDraft)))return false;
     if(st.lastKit && !(design({kind:'mat',...st.lastKit}) && available(st,st.lastKit.fabric) && available(st,st.lastKit.print)))return false;
-    if(st.lastRest!==undefined&&!st.made.some(d=>d.kind!=='bow'&&key(d)===st.lastRest))return false;
-    if(st.nextRest!==undefined&&!st.made.some(d=>d.kind!=='bow'&&key(d)===st.nextRest))return false;
+    if(st.lastRest!==undefined&&!st.made.some(d=>isBedding(d)&&key(d)===st.lastRest))return false;
+    if(st.nextRest!==undefined&&!st.made.some(d=>isBedding(d)&&key(d)===st.nextRest))return false;
     return Object.entries(st.layout).every(([id,p])=>owned.has(id)&&dict(p)&&Number.isFinite(p.x)&&Math.abs(p.x)<=2&&Number.isFinite(p.z)&&Math.abs(p.z)<=1.3&&[0,1,2,3].includes(p.turn)) &&
       Object.entries(st.thanks).every(([id,n])=>toys.includes(id)&&Number.isSafeInteger(n));
   }
@@ -65,5 +66,5 @@ window.STUDIO = (() => {
     for(let x=0;x<w;x+=5){c.moveTo(x,0);c.lineTo(x,h);}for(let y=0;y<h;y+=4){c.moveTo(0,y);c.lineTo(w,y);}c.stroke();
     for(let row=0;row<4;row++)for(let col=-1;col<4;col++)motif(c,d.print,(col+.5+(row%2)*.5)*w/3,(row+.5)*h/4,Math.min(w/3,h/4)*.23,ink);
   }
-  return {fabrics,prints,kinds,toys,basic,extras,stitchCount,available,key,item,dayIndex,fresh,valid,motif,textile};
+  return {isBedding,fabrics,prints,kinds,toys,basic,extras,stitchCount,available,key,item,dayIndex,fresh,valid,motif,textile};
 })();

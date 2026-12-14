@@ -16,6 +16,7 @@ figcaption{padding:3px 6px}
 <script src="world.js"></script>
 <script src="scenes.js"></script>
 <script src="home-content.js"></script>
+<script src="winter.js"></script>
 <script>
 // Снимки всех сцен для проверки раскладки. ?tod=night, ?only=box,fort, ?v=box (вариант после кормёжки), ?extra=1 — прятки и сон
 const S = SCENES_API, q = new URLSearchParams(location.search);
@@ -30,7 +31,7 @@ let n = 0;
   const h = list.map(item => {
     const s = item.scene;
     const tod = q.get('tod') || (s && s.when({ tod: 'night', away: 1e9, now: new Date(2026, 10, 19), months: 16, years: 1 }) === false ? 'evening' : TODS[n++ % 4]);
-    const now = item.id === 'anniversary' ? new Date(2026, 6, 19) : item.id === 'newyear' ? new Date(2026, 11, 31) : item.id === 'feb14' ? new Date(2027, 1, 14) : item.id === 'mar8' ? new Date(2027, 2, 8) : new Date(2026, 10, 19);
+    const now = item.id === 'ourDecember' ? new Date(2026,11,19) : item.id === 'anniversary' ? new Date(2026, 6, 19) : item.id === 'newyear' ? new Date(2026, 11, 31) : item.id === 'feb14' ? new Date(2027, 1, 14) : item.id === 'mar8' ? new Date(2027, 2, 8) : new Date(2026, 10, 19);
     const ctx = S.makeCtx({ tod, now, away: 40 * 3600e3, seed: .2, variant: q.get('v') === item.id ? 'resolved' : '' });
     const url = WORLD.snapshot(item.setup, ctx, 600, 900);
     return `<figure><img src="${url}"><figcaption>${item.id} · ${tod}</figcaption></figure>`;

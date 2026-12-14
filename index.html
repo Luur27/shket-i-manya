@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Шкет и Маня</title>
-<meta name="description" content="Шкет, Маня и Пингвин живут здесь и всегда чем-нибудь заняты.">
+<meta name="description" content="Шкет, Маня, Пингвин и Бобер живут здесь и всегда чем-нибудь заняты.">
 <meta name="theme-color" content="#efe2d9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,6 +25,7 @@
       <h1>Шкет и Маня</h1>
       <p class="together" id="together"></p>
     </div>
+    <button class="icon-btn day-btn snow-btn" id="btnWinter" type="button" aria-label="Зимний дом">❄<small>Зима</small></button>
     <button class="icon-btn day-btn" type="button" id="btnDay" aria-label="Забота и игры">♥<small>Дела</small></button>
     <button class="icon-btn" id="btnRooms" type="button" aria-label="Комнаты">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg>
@@ -35,7 +36,7 @@
     </button>
   </header>
 
-  <main class="stage" id="stage" aria-label="Комната, где живут Шкет, Маня и Пингвин">
+  <main class="stage" id="stage" aria-label="Комната, где живут Шкет, Маня, Пингвин и Бобер">
     <div class="curtain" id="curtain" aria-hidden="true"><span id="curtainName"></span></div>
   </main>
 
@@ -90,7 +91,7 @@
     <div class="sheet-head">
       <div style="flex:1;min-width:0">
         <h2>Квартира</h2>
-        <p>Куда пойдём? Все трое пойдут с тобой.</p>
+        <p>Куда пойдём? Все четверо пойдут с тобой.</p>
       </div>
       <button class="ghost-btn" id="roomsClose" type="button">Закрыть</button>
     </div>
@@ -107,7 +108,7 @@
       </div>
       <button class="ghost-btn" id="photoClose" type="button">Закрыть</button>
     </div>
-    <img class="polaroid" id="photoImg" alt="Шкет, Маня и Пингвин на фото">
+    <img class="polaroid" id="photoImg" alt="Шкет, Маня, Пингвин и Бобер на фото">
     <button class="pill wide" id="photoSave" type="button">Сохранить</button>
   </div>
 </div>
@@ -147,6 +148,7 @@
 <script src="world.js"></script>
 <script src="scenes.js"></script>
 <script src="home-content.js"></script>
+<script src="winter.js"></script>
 <script src="saves.js"></script>
 <script src="cinema.js"></script>
 <script src="studio.js"></script>

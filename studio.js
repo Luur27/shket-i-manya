@@ -1,16 +1,17 @@
 /* Мастерская, личные просьбы и вещи в спальне используют общее сохранение. */
-window.createWorkshop = function({state,save,S,now,names,content,stage,button,heading,group,page,begin,caption,controls,menu,ball,hunt,bedtime}) {
+window.createWorkshop = function({state,save,S,now,names,content,stage,button,heading,group,page,begin,caption,controls,tree,menu,ball,hunt,bedtime}) {
   const D=STUDIO, st=state.studio || (state.studio=D.fresh(now()));
   const parts={pillow:'подушку',mat:'плед',bow:'бант'};
-  const genitive={peng:'Пингвина',manya:'Мани',shket:'Шкета'};
-  const startDesign={peng:['pillow','aqua','fish'],manya:['bow','rose','star'],shket:['mat','cream','berry']};
+  const genitive={bober:'Бобра',peng:'Пингвина',manya:'Мани',shket:'Шкета'};
+  const startDesign={bober:['cap','aqua','star'],peng:['pillow','aqua','fish'],manya:['bow','rose','star'],shket:['mat','cream','berry']};
   const greetings={
+    bober:'Сошьём шапку со звёздами? Мне тёплую. Мелкий всё равно будет в ней спать.',
     peng:'Сошьём мне подушку с рыбками? Я даже знаю, какой стороной на ней лежать.',
     manya:'Вета, давай вместе сошьём бант со звёздочками. Я подержу ткань!',
     shket:'Мне бы плед с ягодками. Да, я знаю, что их нельзя будет съесть.'
   };
   const days=()=>D.dayIndex(now());
-  const wishes={peng:['make','ball','hunt','place'],manya:['hunt','make','place','ball'],shket:['ball','place','make','hunt']};
+  const wishes={bober:['make','place','ball','hunt'],peng:['make','ball','hunt','place'],manya:['hunt','make','place','ball'],shket:['ball','place','make','hunt']};
   let items=[],layout=[];
   function sync(){
     items=st.made.map(D.item);
@@ -33,7 +34,7 @@ window.createWorkshop = function({state,save,S,now,names,content,stage,button,he
     return {action,line:lines[action],done:st.thanks[id]===days()};
   }
   function featured(){
-    const order=D.toys.slice(dayOffset()%3).concat(D.toys.slice(0,dayOffset()%3));
+    const order=D.toys.slice(dayOffset()%D.toys.length).concat(D.toys.slice(0,dayOffset()%D.toys.length));
     return order.find(id=>!request(id).done);
   }
   function complete(action,id,design) {
@@ -72,7 +73,13 @@ window.createWorkshop = function({state,save,S,now,names,content,stage,button,he
     g.strokeStyle='#c5a98c';g.lineWidth=1;
     for(let k=0;k<4;k++){g.beginPath();g.moveTo(0,15+k*63);g.bezierCurveTo(90,25+k*63,260,5+k*63,360,18+k*63);g.stroke();}
     const shape=new Path2D();
-    if(d.kind==='bow'){
+    if(d.kind==='globe'){
+      shape.arc(180,116,88,0,Math.PI*2);
+      g.strokeStyle='#ad7726';g.lineWidth=5;g.beginPath();g.arc(180,16,12,0,2*Math.PI);g.stroke();
+    }else if(d.kind==='cap'){
+      shape.moveTo(67,188);shape.bezierCurveTo(62,-15,298,-15,293,188);shape.lineTo(67,188);
+      g.beginPath();g.arc(180,31,26,0,2*Math.PI);g.fillStyle='#fffbec';g.fill();
+    }else if(d.kind==='bow'){
       shape.moveTo(45,38);shape.quadraticCurveTo(105,25,180,87);shape.quadraticCurveTo(249,28,315,38);
       shape.quadraticCurveTo(337,109,313,186);shape.quadraticCurveTo(246,183,180,132);
       shape.quadraticCurveTo(98,190,46,184);shape.quadraticCurveTo(30,104,45,38);
@@ -84,6 +91,7 @@ window.createWorkshop = function({state,save,S,now,names,content,stage,button,he
     }
     shape.closePath();g.fillStyle=D.fabrics[d.fabric][1];g.shadowBlur=9;g.shadowColor='#967852';g.shadowOffsetY=4;g.fill(shape);
     g.shadowBlur=0;g.shadowOffsetY=0;g.save();g.clip(shape);D.textile(g,360,225,d);
+    if(d.kind==='cap'){g.fillStyle='#fff5dc';g.fillRect(65,150,230,38);}
     if(d.kind==='bow'){g.fillStyle=D.fabrics[d.fabric][2];g.fillRect(167,68,26,88);}
     g.restore();g.strokeStyle=D.fabrics[d.fabric][2];g.lineWidth=2;g.stroke(shape);
     if(!large)c.setAttribute('aria-label',D.item(d).name);
@@ -136,6 +144,8 @@ window.createWorkshop = function({state,save,S,now,names,content,stage,button,he
     button(content,'Корзинка с материалами',materials,'ghost-btn');
   }
   function seamPoints(kind){
+    if(kind==='globe')return Array.from({length:10},(_,i)=>[180+77*Math.sin(.2*Math.PI*i),116-77*Math.cos(.2*Math.PI*i)]);
+    if(kind==='cap')return [[82,174],[92,112],[115,78],[157,55],[203,55],[245,78],[268,112],[278,174],[212,174],[145,174]];
     if(kind==='bow')return [[52,46],[106,54],[156,86],[202,86],[256,55],[307,47],[308,175],[244,158],[193,126],[151,133]];
     const m=kind==='mat'?29:42;
     return [[m+4,42],[114,39],[191,38],[263,40],[352-m,43],[354-m,110],[352-m,181],[247,186],[135,186],[m+4,182]];
@@ -187,43 +197,55 @@ window.createWorkshop = function({state,save,S,now,names,content,stage,button,he
   }
   function wrap(){
     const d=st.draft;
+    if(d.kind==='globe'){
+      page('Украшение готово');preview(content,d);sayText(content,D.item(d).name);
+      button(content,'К нашей ёлке',()=>gift(d.owner),'pill wide');return;
+    }
     page('Кому подарим?');preview(content,d);sayText(content,D.item(d).name);
     const row=group();for(const id of D.toys)button(row,names[id],()=>gift(id));
+  }
+  function equip(item){
+    state.homeItems[item.owner+item.kind]=item.id;
+    if(item.kind==='cap' && state.outfit[item.owner])delete state.outfit[item.owner].hat;
   }
   function gift(id){
     const d=st.draft;if(!d||d.stitches!==D.stitchCount)return;
     const work={kind:d.kind,fabric:d.fabric,print:d.print,owner:id},item=D.item(work);
     if(!st.made.some(x=>D.key(x)===item.id))st.made.push(work);
-    delete st.layout[item.id];state.homeItems[id+item.kind]=item.id;
+    delete st.layout[item.id];
+    if(item.kind!=='globe')equip(item);
     st.draft=st.parked?.pop()||null;if(!st.parked?.length)delete st.parked;
-    if(item.kind!=='bow')st.nextRest=item.id;
+    if(D.isBedding(item))st.nextRest=item.id;
+    if(item.kind==='globe'){sync();save();tree(item.id);return;}
     const thank=complete('make',id,work);
     sync();save();showGift(item,thank);
   }
   function showGift(item,thank=''){
     begin('bedroom',W=>{
-      S.LAYOUT.bedroom(W);
-      const other=D.toys.filter(k=>k!==item.owner);
-      W.pose(item.owner,{x:0,z:-.12,eyes:'happy',ry:item.owner==='shket'?-1.35:0});
-      other.forEach((k,i)=>W.pose(k,{x:i?1.22:-1.22,z:-.55,s:.65,ry:k==='shket'?-1.4:0}));
-      if(item.kind!=='bow')W.P.findItem(item,.08,.47);
+      S.focusToy(W,item.owner);
+      if(D.isBedding(item))W.P.findItem(item,.08,.47);
     });
-    const options=item.kind==='bow'?[['studio-shelf','Мои работы']]:[['studio-place','Найти место'],['day-bed','Уложить с подарком'],['studio-shelf','Мои работы']];
+    const options=!D.isBedding(item)?[['studio-shelf','Мои работы']]:[['studio-place','Найти место'],['day-bed','Уложить с подарком'],['studio-shelf','Мои работы']];
     caption(item.name,'Подарок для '+genitive[item.owner]+'.'+thank,options);
     controls(a=>{if(a==='studio-place')position(item,item.owner);if(a==='studio-shelf')collection();});
   }
   function collection(){
     page('Сшито с Маней');
-    if(!items.length)sayText(content,'Здесь будут подушки, пледы и банты, которые ты сшьёшь для игрушек.');
+    if(!items.length)sayText(content,'Здесь будут подушки, пледы, банты, шапки и шары, которые ты сшьёшь для игрушек.');
     for(const it of items.slice().reverse()){
       const row=document.createElement('div');row.className='work-row';content.append(row);
       const thumb=document.createElement('div');row.append(thumb);preview(thumb,it);
       const box=document.createElement('div');row.append(box);
       const title=document.createElement('b');title.textContent=it.name;box.append(title);
+      if(it.kind==='globe'){
+        button(box,'На ёлку',()=>tree(it.id));continue;
+      }
       sayText(box,'Для '+genitive[it.owner]);
-      button(box,it.kind==='bow'?(workFor('bow',it.owner)?.id===it.id?'Снять бант':'Надеть бант'):'Взять к себе',()=>{
-        if(it.kind==='bow'&&workFor('bow',it.owner)?.id===it.id){delete state.homeItems[it.owner+'bow'];save();collection();return;}
-        state.homeItems[it.owner+it.kind]=it.id;delete st.layout[it.id];sync();save();showGift(it);
+      const worn=workFor(it.kind,it.owner)?.id===it.id;
+      const name=it.kind==='bow'?'бант':'шапку';
+      button(box,D.isBedding(it)?'Взять к себе':(worn?'Снять ':'Надеть ')+name,()=>{
+        if(!D.isBedding(it)&&worn){delete state.homeItems[it.owner+it.kind];save();collection();return;}
+        equip(it);delete st.layout[it.id];sync();save();showGift(it);
       });
       if(isDecor(it))button(box,'Поставить',()=>position(it,it.owner));
     }

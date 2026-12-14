@@ -1,13 +1,22 @@
 // Офлайн: свои файлы — сначала из сети (чтобы обновления приходили сразу), без сети — из кэша.
 // three.js и шрифты Google — из кэша, если уже скачаны.
-const CACHE = 'shket-manya-v12', MEDIA_CACHE = 'shket-manya-media-v1';
-const SHELL = ['./', 'index.html', 'app.css', 'studio-data.js', 'studio.js', 'world.js', 'scenes.js', 'home-content.js', 'home.js', 'saves.js', 'cinema.js', 'app.js', 'media/penguin-film-v1.jpg', 'media/veta-film-v2.jpg', 'media/CREDITS.txt', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
-for(const id of ['shket','manya','peng','littleHike','woolSalon','pengCorner','pillowCouncil','socks','parcel'])SHELL.push('icons/day/'+id+'.jpg');
+const CACHE = 'shket-manya-v13', MEDIA_CACHE = 'shket-manya-media-v1';
+const SHELL = ['./', 'index.html', 'app.css', 'studio-data.js', 'studio.js', 'world.js', 'scenes.js', 'home-content.js', 'home.js', 'winter.js', 'saves.js', 'cinema.js', 'app.js', 'media/penguin-film-v1.jpg', 'media/veta-film-v2.jpg', 'media/CREDITS.txt', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+for(const id of ['shket','manya','peng','bober','littleHike','woolSalon','pengCorner','pillowCouncil','socks','parcel'])SHELL.push('icons/day/'+id+'.jpg');
 const FILM_PATHS = ['media/penguin-film-v1.mp4', 'media/veta-film-v2.mp4', 'media/veta-film-v3.mp4'].map(path => new URL(path, self.registration.scope).pathname);
 const CDN = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(url => new Request(url, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil((async()=>{
+    const shell=await caches.open(CACHE);
+    await shell.addAll(SHELL.map(url=>new Request(url,{cache:'reload'})));
+    // Сохраняем рабочую копию движка до удаления старого кэша, даже если сеть пропадёт.
+    const three=new Request('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',{mode:'no-cors'});
+    const cached=await caches.match(three);
+    if(cached)await shell.put(three,cached);
+    else await shell.put(three,await fetch(three));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('shket-manya-') && k !== CACHE && k !== MEDIA_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));

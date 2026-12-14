@@ -3,7 +3,7 @@ window.HOME = {
   init({state, save, S, stage, scene, caption, home, inGame, cook, snack, readyDish, serveTo, bedtime, say, now, photo}) {
     const $ = id => document.getElementById(id);
     const sheet = $('daySheet'), content = $('dayContent');
-    const names = {shket:'Шкет',manya:'Маня',peng:'Пингвин'}, ids=Object.keys(names);
+    const ids=STUDIO.toys, names=Object.fromEntries(ids.map(id=>[id,S.WHO[id].name]));
     const hour=3600000, defaults={
       cup:{kind:'cup',color:'#e0ae90',mark:'♥'}, ball:{kind:'ball',color:'#c47e83',mark:'✿'},
       pillow:{kind:'pillow',color:'#bbb0cd',mark:'☾'},mat:{kind:'mat',color:'#96b6a6',mark:'❧'}
@@ -12,6 +12,9 @@ window.HOME = {
     const care=state.care || (state.care={});
     for(const id of ids) {
       const record=care[id] || (care[id]={});
+      if(id==='bober' && !record.drink && !record.rest){
+        record.drink=record.rest=Date.now();record.fullUntil=Date.now()+10*hour;
+      }
       if(!Number.isFinite(record.drink))record.drink=state.first;
       if(!Number.isFinite(record.rest))record.rest=state.first;
     }
@@ -86,7 +89,7 @@ window.HOME = {
       cleanup=()=>clearInterval(timer);
     }
     function treatMenu(id) {
-      menuPage('Угощаем '+({shket:'Шкета',manya:'Маню',peng:'Пингвина'}[id]));
+      menuPage('Угощаем '+({shket:'Шкета',manya:'Маню',peng:'Пингвина',bober:'Бобра'}[id]));
       const ready=readyDish();
       if(ready)button(content,'Подать: '+ready,()=>{cancel();serveTo(id);},'pill wide');
       button(content,ready?'Приготовить другое блюдо':'Приготовить блюдо',()=>{cancel();cook(id);},ready?'ghost-btn':'pill wide');
@@ -122,6 +125,9 @@ window.HOME = {
         for(const id of ids)button(places,names[id],()=>{state.bedCompanion=id;cancel();bedtime();});
         button(content,'Как обычно',()=>{delete state.bedCompanion;cancel();bedtime();},'ghost-btn');
       });
+      const homeActions=group();homeActions.classList.add('winter-actions');
+      button(homeActions,'❄ Зимний дом',winter.menu);
+      button(homeActions,'Я устала',winter.rest);
       studio.wishlist(chosen);
       heading('Вместе');const games=group();games.classList.add('day-games');
       button(games,'⚽ Мяч с Пингвином',()=>ball(chosen));button(games,'⌕ Ушли гулять',()=>hunt(chosen));
@@ -157,7 +163,7 @@ window.HOME = {
         if(f.kind==='cup')water(chosen);
         else if(f.kind==='ball')ball(chosen);
         else {
-          begin('bedroom',W=>{S.LAYOUT.bedroom(W);W.pose(chosen,{x:0,z:-.2,eyes:'happy'});W.P.findItem(f,0,.45);});
+          begin('bedroom',W=>{S.focusToy(W,chosen);W.P.findItem(f,0,.45);});
           caption(names[chosen],f.kind==='mat'?'Теперь тут можно устроиться с книжкой.':'Мягко! Берём её с собой спать.',[['day-bed','Уложить спать']]);
         }
       });
@@ -226,12 +232,11 @@ window.HOME = {
     function water(id){
       let cup,jug;
       begin('kitchen',W=>{
-        W.pose(id,{x:0,z:-.15,eyes:'wide',ry:id==='shket'?-1.45:0});
-        ids.filter(k=>k!==id).forEach((k,i)=>W.pose(k,{x:i?1.25:-1.25,z:-.35,ry:k==='shket'?-1.4:0}));
+        S.focusToy(W,id);
         cup=W.P.findItem(selected('cup',id),0,.65);cup.scale.setScalar(1.6);
         jug=W.P.teapot(-.56,.55);
       });
-      caption('Воды для '+({manya:'Мани',shket:'Шкета',peng:'Пингвина'}[id]),'Подержи кнопку, чтобы налить воду. Можно наливать короткими нажатиями.',[['day-pour','Налить воду']]);
+      caption('Воды для '+({manya:'Мани',shket:'Шкета',peng:'Пингвина',bober:'Бобра'}[id]),'Подержи кнопку, чтобы налить воду. Можно наливать короткими нажатиями.',[['day-pour','Налить воду']]);
       const b=$('gameBtns').firstElementChild;
       let amount=0, timer=0;
       function pour(step){
@@ -250,7 +255,7 @@ window.HOME = {
         const before=Math.round(levels(id).water);
         handle=()=>{};care[id].drink=Date.now();save();
         cup.position.set(.24,.37,.22);cup.rotation.z=-.28;cup.userData.water.visible=false;WORLD.react(id,'chomp');
-        caption(names[id],({peng:'Вот теперь можно и второй тайм.',manya:'Бе-е… спасибо. Как раз такую водичку хотелось.',shket:'Один глоточек. И ещё один большой глоточек.'})[id]+' Запас воды '+before+' → 100%.',[['day-morewater','Напоить ещё кого-нибудь']]);handle=act=>{if(act==='day-morewater')menu();};
+        caption(names[id],({peng:'Вот теперь можно и второй тайм.',manya:'Бе-е… спасибо. Как раз такую водичку хотелось.',bober:'Спасибо. Шкет, теперь ты. И двумя лапами держи.',shket:'Один глоточек. И ещё один большой глоточек.'})[id]+' Запас воды '+before+' → 100%.',[['day-morewater','Напоить ещё кого-нибудь']]);handle=act=>{if(act==='day-morewater')menu();};
       };
       b.onclick=e=>{if(e.detail===0&&amount<1){pour(.25);stop();}};
     }
@@ -282,7 +287,7 @@ window.HOME = {
         const labels=WORLD.hidingLabels(room);
         const buttons=labels.map((label,i)=>['day-look'+i,(checked.has(i)?'✓ ':'')+label]);
         buttons.push(['day-map','В другую комнату']);
-        caption(S.ROOMS.find(r=>r.id===room).name,'Женя оставил записку «Ушли гулять». '+clues[goal]+' Ищем '+({shket:'Шкета',manya:'Маню',peng:'Пингвина'}[target])+'.',buttons);
+        caption(S.ROOMS.find(r=>r.id===room).name,'Женя оставил записку «Ушли гулять». '+clues[goal]+' Ищем '+({shket:'Шкета',manya:'Маню',peng:'Пингвина',bober:'Бобра'}[target])+'.',buttons);
         handle=act=>{
           if(act==='day-map'){
             menuPage('Куда заглянем?');
@@ -311,8 +316,12 @@ window.HOME = {
     function ball(owner='peng'){
       let sphere,keeper,goals=0,shots=0,flight=null,raf,down=null,last=0,clock=0;
       begin('hall',W=>{
-        W.pose('peng',{x:0,z:-.48,s:.52,flips:['out','out']});
+        W.pose('peng',{x:0,z:-.48,s:owner==='bober'?.82:.52,flips:['out','out']});
         W.pose('shket',{x:-1.35,z:-.12,ry:-1.5,s:.64});W.pose('manya',{x:1.35,z:-.1,s:.68,arms:['wave','down']});
+        if(owner==='bober'){
+          W.pose('manya',{visible:false});
+          S.brothers(W,.43,{x:-1.33,z:.03,ry:-.72},{x:1.37,z:.12,ry:-1.96});
+        }
         W.P.goals();sphere=W.P.penaltyBall(selected('ball',owner));
       });
       const spot = sphere.position.clone();
@@ -329,10 +338,10 @@ window.HOME = {
           sphere.rotation.x-=dt*8;
           if(f===1){
             const wide=Math.abs(flight.x)>.97,short=flight.power<.86,saved=Math.abs(flight.x-keeper)<.34,goal=!wide&&!short&&!saved;
-            shots++;if(goal)goals++;state.ballBest=Math.max(state.ballBest||0,goals);care.peng.played=Date.now();save();
-            WORLD.react(goal?'manya':short||wide?'shket':'peng','hop');
+            shots++;if(goal)goals++;state.ballBest=Math.max(state.ballBest||0,goals);care[owner].played=care.peng.played=Date.now();save();
+            WORLD.react(goal?(owner==='bober'?'bober':'manya'):short||wide?'shket':'peng','hop');
             const wishThanks=studio.complete('ball',owner);
-            score((goal?'Гол! Маня уже считает на копытцах':short?'Шкет подобрал недокатившийся мяч':wide?'Мимо штанги! Шкет возвращает мяч':'Пингвин поймал! Ещё удар?')+wishThanks);
+            score((goal&&owner==='bober'?'«Хороший удар». Бобер одобрительно кивнул.':goal?'Гол! Маня уже считает на копытцах':short?'Шкет подобрал недокатившийся мяч':wide?'Мимо штанги! Шкет возвращает мяч':'Пингвин поймал! Ещё удар?')+wishThanks);
             returning = {start:sphere.position.clone(),elapsed:0};
             flight = null;
           }
@@ -386,11 +395,13 @@ window.HOME = {
     }
     const studio=createWorkshop({
       state,save,S,now,names,content,stage,button,heading,group,
-      page:title=>{cancel();menuPage(title);},begin,caption,
+      tree:item=>winter.tree(item),page:title=>{cancel();menuPage(title);},begin,caption,
       controls(fn,dispose=()=>{}){handle=fn;cleanup=dispose;},menu,ball,hunt,bedtime
     });
+    const winter=WINTER.init({state,save,now,S,studio,content,button,group,stage,caption,begin,
+      page:title=>{cancel();menuPage(title);},controls(fn,dispose=()=>{}){handle=fn;cleanup=dispose;}});
     $('btnDay').onclick=menu;$('dayClose').onclick=()=>{cancel();if(inGame())home();};
-    return {studio,menu,showWish(id){
+    return {studio,winter,menu,showWish(id){
       chosen=id;cancel();menuPage(names[id]+' зовёт');
       studio.wishlist(id);button(content,'К делам',menu,'ghost-btn');
     },invitation,accept(){chosen=invited;menu();},shelf,pickDrink,pickGuest,water,hunt,ball,story,action,cancel,giveSnack,meal,sleep,wake,levels,statuses,tidyAfterAbsence,selected,get active(){return active;}};

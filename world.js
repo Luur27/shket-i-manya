@@ -1,4 +1,4 @@
-/* Шкет и Маня — 3D-мир (three.js r128): комната Веты, три плюшевых героя, позы, предметы, свет по времени суток.
+/* Шкет и Маня — 3D-мир (three.js r128): комната Веты, четыре плюшевых героя, позы, предметы, свет по времени суток.
    Сцена — это раскладка: WORLD.stage(setup, ctx) ставит героев и предметы, setup получает строителя W. */
 (function () {
 'use strict';
@@ -182,6 +182,7 @@ function skyTex(tod, snow) {
 const H3 = {};
 const DEF = {
   manya: { x: -0.98, z: -0.15, ry: 0.28, s: 0.92 },
+  bober: { x: 1.03, z: -.22, ry: -1.95, s: 1.42 },
   shket: { x: 0.02, z: 0.5, ry: -1.2, s: 0.86 },
   peng: { x: 1.05, z: -0.2, ry: -0.3, s: 0.86 },
   veta: { x: -0.05, z: -0.8, ry: 0, s: 0.86 },
@@ -207,8 +208,9 @@ function makeManya() {
   const head = new THREE.Group(); head.position.set(0, 1.18, 0); g.add(head); h.head = head;
   blob(fleece, 0.44, 0.41, 0.4, 0, 0, 0, head);
   blob(face, 0.31, 0.32, 0.2, 0, -0.04, 0.27, head);
+  h.ears=[];
   for (const s of [-1, 1]) {
-    const ear = new THREE.Group(); ear.position.set(s * 0.4, 0.03, -0.02); ear.rotation.z = -s * 0.3; head.add(ear);
+    const ear = new THREE.Group(); ear.position.set(s * 0.4, 0.03, -0.02); ear.rotation.z = -s * 0.3; head.add(ear); h.ears.push(ear);
     blob(fleece, 0.27, 0.12, 0.16, s * 0.2, 0, 0, ear);
     blob(inner, 0.19, 0.075, 0.06, s * 0.22, 0, 0.11, ear);
   }
@@ -221,12 +223,47 @@ function makeManya() {
   h.halfW = 0.45; h.top = 1.6;
   return h;
 }
-function makeShket() {
-  const h = { id: 'shket', place: new THREE.Group(), body: new THREE.Group() };
+// Короткие пряди по нормалям поверхности, одна геометрия на весь ворс корпуса.
+function pile(parent,center,radii,count,face=false){
+  const vertices=[],colors=[];
+  let n=47;
+  const random=()=>((n=n*16807%2147483647)/2147483647);
+  const tones=['#aa7546','#a26a3d','#b37945','#b8844d','#a96d3c'].map(C);
+  for(let i=0;i<count;i++){
+    const u=random()*2-1,a=2*Math.PI*random(),r=Math.sqrt(1-u*u);
+    const dir=new THREE.Vector3(Math.cos(a)*r,u,Math.sin(a)*r);
+    if(u<-.82||(face&&dir.x>.24))continue;
+    const start=dir.clone().multiply(radii).add(center);
+    const normal=dir.clone().divide(radii).normalize();
+    const side=normal.clone().cross(new THREE.Vector3(0,1,.15)).normalize().multiplyScalar(.004+.008*random());
+    const end=start.clone().addScaledVector(normal,.011+.023*random());
+    end.x-=.018+random()*.012;end.y-=.008;
+    const tone=tones[Math.floor(random()*tones.length)];
+    for(const p of [start.clone().sub(side),start.add(side),end]){
+      vertices.push(p.x,p.y,p.z);colors.push(tone.r,tone.g,tone.b);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const normals=geo.attributes.normal,position=geo.attributes.position;
+  for(let i=0;i<normals.count;i++){
+    const n=new THREE.Vector3().fromBufferAttribute(position,i).sub(center).divide(radii).divide(radii).normalize();
+    normals.setXYZ(i,n.x,n.y,n.z);
+  }
+  const coat=mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),parent);
+  coat.material.emissive=C('#452308');
+  coat.castShadow=false;coat.raycast=()=>{};
+}
+function makeCapybara(id) {
+  const older=id==='bober';
+  const h = { id, cameo:older, place: new THREE.Group(), body: new THREE.Group() };
   h.place.add(h.body);
   const g = h.body;
-  const fur = plush('#a8744a', TX.plush, 0.9, '#f2c9a0', 0.02);
-  const dark = plush('#8a5a33', TX.plush, 0.9, '#e0b48a', 0.02);
+  const fur = older?plush('#95582e',TX.fleece,.98,'#cb955f',.045):plush('#a8744a',TX.plush,.9,'#f2c9a0',.02);
+  if(older)fur.sheen.multiplyScalar(.35);
+  const dark = plush(older?'#58321f':'#8a5a33', TX.plush, 0.9, '#e0b48a', 0.02);
   const eyeM = shiny('#1a110b');
   blob(fur, 0.62, 0.36, 0.4, 0, 0.36, 0, g);
   // лапы на шарнирах: обычно — под пузом, в позе «звёздочкой» — раскинуты в стороны
@@ -244,6 +281,15 @@ function makeShket() {
   for (const s of [-1, 1]) blob(dark, 0.065, 0.055, 0.03, -0.05, 0.25, s * 0.16, head);
   h.eyes = [-1, 1].map(s => blob(eyeM, 0.036, 0.036, 0.03, 0.15, 0.09, s * 0.235, head));
   h.brows = brows(flat('#3a2315', 0.6), head, [[0.15, 0.16, -0.24], [0.15, 0.16, 0.24]], [-0.45, -0.45]);
+  if(older){
+    pile(g,new THREE.Vector3(0,.36,0),new THREE.Vector3(.62,.36,.4),8600);
+    pile(head,new THREE.Vector3(),new THREE.Vector3(.30,.28,.30),2900,true);
+    h.eyes.forEach(e=>{e.scale.y=.024;e.position.y=.077;});
+    for(const s of [-1,1]){
+      const lid=blob(dark,.061,.012,.021,.134,.116,s*.235,head);lid.rotation.z=-.085;
+      blob(flat('#322016'),.015,.014,.017,.444,.013,.055*s,head);
+    }
+  }
   h.anchor = { top: [-0.02, 0.27, 0, 0.95], face: [0.3, 0.1, 0, 0.95, Math.PI / 2], side: [-0.04, 0.24, 0.16, 0.8], onhead: [0.02, 0.31, 0, 1] };
   h.halfW = 0.4; h.top = 0.82; h.backH = 0.72;
   return h;
@@ -481,6 +527,14 @@ function fabricMaterial(item) {
   m.map=canvasTex(256,256,(c,w,h)=>STUDIO.textile(c,w,h,item));
   return m;
 }
+function winterHat(item){
+  const g=new THREE.Group(), wool=plush('#fff3d8',TX.fleece);
+  blob(fabricMaterial(item),.266,.21,.26,0,.068,0,g);
+  const brim=mesh(new THREE.TorusGeometry(.244,.047,10,36),wool,g);
+  brim.rotation.x=Math.PI/2;
+  blob(wool,.082,.08,.08,.022,.28,0,g);
+  return g;
+}
 function stitchedBow(item){
   const g=new THREE.Group(), cloth=fabricMaterial(item);
   for(const side of [-1,1])blob(cloth,.102,.068,.042,side*.085,0,0,g).rotation.z=-side*.24;
@@ -561,6 +615,10 @@ function pose(id, o = {}) {
   h.place.position.set(d.x, d.y != null ? d.y : TOP, d.z);
   h.place.rotation.set(0, d.ry, 0);
   h.place.scale.setScalar(d.s);
+  h.shade.visible=h.place.visible&&!d.lie&&d.y==null;
+  h.shade.position.set(d.x,TOP+.014,d.z);
+  h.shade.scale.setScalar(d.s);
+  h.shade.rotation.order='YXZ';h.shade.rotation.y=d.ry;
   if (d.lie === 'side') { h.place.rotation.z = d.lieDir || Math.PI / 2; h.place.position.y = (d.y != null ? d.y : TOP) + h.halfW * d.s; }
   // «звёздочкой»: на спине, пузом кверху, лапы в разные стороны — так Шкет приземляется, когда падает
   if (d.lie === 'star') { h.place.rotation.x = Math.PI; h.place.position.y = (d.y != null ? d.y : TOP) + (h.backH || h.halfW) * d.s; }
@@ -585,21 +643,24 @@ function pose(id, o = {}) {
   (h.acc || []).forEach(x => { if (x.parent) x.parent.remove(x); dispose(x); });
   h.acc = [];
   const fit = outfit[id] || {};
+  const cap=d.hat===undefined && handmade.find(it=>it.kind==='cap' && it.id===homeItems[id+'cap']);
   const hat = d.hat !== undefined ? d.hat : fit.hat;
-  if (hat && ACC[hat]) attach(h, 'top', ACC[hat](d.hatColor));
+  if(cap)attach(h,'top',winterHat(cap));
+  else if (hat && ACC[hat]) attach(h, 'top', ACC[hat](d.hatColor));
   if (d.onHead === 'tangerine') attach(h, 'onhead', ACC.tangerine());
   const ribbon=handmade.find(item=>item.kind==='bow' && item.id===homeItems[id+'bow']);
   if (d.bow ?? (ribbon || fit.bow)) attach(h,'side',ribbon?stitchedBow(ribbon):ACC.bow(),id==='manya'?.4:0);
   if (d.glasses !== false && fit.glasses) attach(h, 'face', ACC.glasses());
   if(homeItems[id+'pack']==='orangePack'){
     const bag=rucksack();h.body.add(bag);h.acc.push(bag);
-    if(id==='shket'){bag.position.set(-.16,.69,0);bag.rotation.y=Math.PI/2;}
+    if(h.paws){bag.position.set(-.16,.69,0);bag.rotation.y=Math.PI/2;}
     else bag.position.set(0,id==='peng'?.7:.46,id==='peng'?-.46:-.33);
   }
   if(homeItems[id+'specs']==='heartSpecs' && !fit.glasses)attach(h,'face',heartSpecs());
   h.anim = d.anim || 'breathe';
   h.head.rotation.set(0, 0, 0);
   if (d.headTilt) h.head.rotation.z = d.headTilt;
+  h.tilt=h.head.rotation.z;h.lying=!!d.lie;
 }
 
 /* ---------- предметы: всё ставится в группу props и убирается при смене сцены ---------- */
@@ -800,8 +861,10 @@ function huntLayout(room, toy, hiddenAt, opened, found) {
     return true;
   }
   function fitToy(id, size, angle, x, z, allowed=()=>true) {
-    for (const factor of [1,.87,.74,.62]) {
+    // Вдоль свёрнутого одеяла длинная капибара помещается только боком.
+    for (const factor of [1,.87,.74,.62,.51,.42]) {
       if(placeToy(id,size*factor,angle,x,z,allowed))return;
+      if(H3[id].paws && placeToy(id,size*factor,angle< -Math.PI/2?-Math.PI:0,x,z,allowed))return;
     }
     pose(id,{visible:false});
   }
@@ -814,16 +877,102 @@ function huntLayout(room, toy, hiddenAt, opened, found) {
     const allowed = b => found
       ? (b.min.z >= cover.max.z || b.max.x < cover.min.x || b.min.x > cover.max.x)
       : (b.max.z <= cover.min.z && b.max.x >= cover.min.x && b.min.x <= cover.max.x);
-    fitToy(toy,toy==='peng'?.36:.46,toy==='shket'?-1.15:0,wantedX,wantedZ,allowed);
+    fitToy(toy,toy==='peng'?.54:toy==='bober'?.74:.46,H3[toy].paws?-1.15:0,wantedX,wantedZ,allowed);
     if(!found)peekingToy={id:toy,spot:hiddenAt};
   }
-  const companions = ['shket','manya','peng'].filter(id=>id!==toy);
+  const companions = STUDIO.toys.filter(id=>id!==toy);
   companions.forEach((id,i)=>{
     const side=i?1:-1;
-    fitToy(id,.54,id==='shket'?(i?-2.4:-.78):-side*.35,side*1.33,room==='bath'?.95:.36,inSight);
+    fitToy(id,id==='bober'?.85:id==='shket'?.34:id==='peng'?.72:.54,H3[id].paws?(i?-2.4:-.78):-side*.35,i===2?0:side*1.33,room==='bath'?.95:.36,inSight);
   });
 }
+let winter={slots:[],presents:0,opened:[]},firTargets=[];
 const P = {
+  tag(x,z){
+    const g=add(new THREE.Group());g.position.set(x,TOP+.56,z);g.rotation.set(-.29,-.1,-.1);
+    const card=textTex(['ПЛЮШЕВЫЙ','БОБЕР','игрушка'],512,330,{bg:'#fff3d1',color:'#553427',size:63});
+    mesh(new THREE.BoxGeometry(1.13,.73,.021),flat('#bd8344'),g);
+    mesh(new THREE.PlaneGeometry(1.09,.69),flat('#ffffff',.9,card),g,0,0,.012);
+    const ring=mesh(new THREE.TorusGeometry(.041,.011,8,20),shiny('#cd9735'),g,-.45,.27,.025);
+    ring.rotation.y=.23;
+    const cord=new THREE.CatmullRomCurve3([[-.45,.27,.03],[-.56,.43,.06],[-.61,.39,-.06],[-.45,.27,-.03]].map(p=>new THREE.Vector3(...p)));
+    mesh(new THREE.TubeGeometry(cord,18,.009,5),flat('#c27a50'),g);
+  },
+  fir(x,z,size=1,editing=false,lit=true){
+    const g=add(new THREE.Group());g.position.set(x,TOP,z);g.scale.setScalar(size);
+    const gold=shiny('#f6c469'),cream=plush('#fff4e3',TX.fleece);
+    mesh(new THREE.CylinderGeometry(.13,.11,.21,16),flat('#a0523f'),g,0,.105,0);
+    for(let i=0;i<3;i++){
+      const points=[];
+      const r=.55-.115*i,y=.225+i*.325;
+      const pine=plush(['#1c6051','#277660','#389075'][i],TX.fleece,.98,'#a8cba6',.018);
+      mesh(new THREE.ConeGeometry(r,.61,28),pine,g,0,y+.305,0);
+      for(let j=0;j<=24;j++){
+        const a=(j/24-.5)*Math.PI*1.12,h=.102+.056*Math.cos(a*4),d=r*(1-h/.61)+.012;
+        const p=new THREE.Vector3(d*Math.sin(a),y+h,d*Math.cos(a));points.push(p);
+        if(j%5===0||(i===0&&j===23))mesh(new THREE.SphereGeometry(.022,8,6),glow(j%2?'#ffcd68':'#fff4c4'),g,p.x,p.y,p.z);
+      }
+      mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),32,.006,5),gold,g);
+    }
+    const star=new THREE.Shape();
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5+Math.PI/2,r=i%2?.069:.147;
+      star[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r);
+    }
+    star.closePath();
+    mesh(new THREE.ExtrudeGeometry(star,{depth:.027,bevelSize:.007,bevelThickness:.004,bevelSegments:1}),lit?glow('#ffe165'):flat('#b47e45'),g,0,1.49,0);
+    const colors={berry:'#ed4258',honey:'#ffbd40',ice:'#a0e3ff',plum:'#ba72cd',mint:'#8ce3c7'};
+    const slots=[[-.34,.34],[0,.35],[.34,.34],[-.18,.59],[.18,.59],[-.26,.84],[.26,.84],[0,1.09]];
+    slots.forEach(([sx,sy],i)=>{
+      const key=winter.slots[i];
+      if(!key&&!editing)return;
+      const radius=sy<.5?.47:sy<.75?.36:sy<1?.326:.222;
+      const sz=Math.sqrt(radius*radius-sx*sx)+.027;
+      const it=handmade.find(f=>f.id===key&&f.kind==='globe');
+      const mat=it?fabricMaterial(it):key?shiny(colors[key]):new THREE.MeshBasicMaterial({color:0xfff6cf,transparent:true,opacity:.46});
+      const ball=blob(mat,.085,.09,.085,sx,sy,sz,g);
+      if(editing){ball.userData.slot=i;firTargets.push(ball);}
+      mesh(new THREE.CylinderGeometry(.021,.026,.033,10),gold,g,sx,sy+.097,sz);
+      if(!key)mesh(new THREE.TorusGeometry(.086,.009,6,24),cream,g,sx,sy,sz+.02);
+    });
+    let count=0;
+    for(let i=0;i<winter.presents;i++){
+      if(winter.opened.includes(i))continue;
+      const gift=new THREE.Group();g.add(gift);
+      gift.position.set((count%2?1:-1)*(.31+Math.floor(count/2)*.24),0,count<2?.37:.16);
+      gift.rotation.y=(i%2?1:-1)*.28;
+      const wrap=flat(['#ce4057','#579ca3','#e5a152','#8e5e9d'][i]);
+      mesh(new THREE.BoxGeometry(.222,.172,.208),wrap,gift,0,.086,0);
+      mesh(new THREE.BoxGeometry(.23,.05,.22),wrap,gift,0,.163,0);
+      mesh(new THREE.BoxGeometry(.048,.19,.228),gold,gift,0,.096,0);
+      for(const s of [-1,1])blob(gold,.046,.023,.02,s*.041,.21,0,gift).rotation.z=s*.48;
+      count++;
+    }
+    return g;
+  },
+  snowPal(level){
+    const g=add(new THREE.Group());g.position.set(0,TOP,.18);
+    const white=plush('#e6f4ff',TX.fleece,.9,'#def4ff',.02),coal=shiny('#342b2c');
+    blob(white,.72,.055,.51,0,.015,0,g);
+    if(level>0)blob(white,.43,.4,.42,0,.37,0,g);
+    if(level>1)blob(white,.33,.32,.32,0,.91,0,g);
+    if(level>2){
+      for(const side of [-1,1]){
+        blob(coal,.034,.036,.03,side*.114,.99,.297,g);
+        seg(flat('#704331'),[side*.35,.49,0],[side*.64,.7,0],.021,g);
+      }
+      for(let i=-2;i<=2;i++)blob(coal,.014,.014,.014,i*.041,.795+i*i*.01,.305,g);
+      const nose=mesh(new THREE.ConeGeometry(.053,.21,16),flat('#fd7629'),g,0,.918,.395);
+      nose.rotation.x=1.44;
+    }
+    if(level>3){
+      const red=plush('#c53b48',TX.knit);
+      mesh(new THREE.TorusGeometry(.277,.059,10,30),red,g,0,.676,0).rotation.x=Math.PI/2;
+      blob(red,.066,.19,.038,.155,.52,.386,g).rotation.z=.22;
+      const hat=winterHat({fabric:'aqua',print:'star'});hat.position.y=1.124;hat.rotation.z=-.2;g.add(hat);
+    }
+  },
+  snowball(){return blob(plush('#edf6ff',TX.fleece),.125,.125,.125,0,.42,1.24,add(new THREE.Group()));},
   findItem(item, x, z) {
     const g = add(new THREE.Group());
     g.position.set(x, TOP, z);
@@ -1109,16 +1258,6 @@ const P = {
       m.rotation.set(-Math.PI / 2, 0, rnd() * 3); m.castShadow = false; add(m);
     }
   },
-  tree(x, z) {
-    const g = new THREE.Group(); g.position.set(x, TOP, z);
-    mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.18, 16), plush('#c0504d', null, 0.8), g, 0, 0.09, 0);
-    const green = plush('#4f9a5f', TX.plush, 0.9, '#bfe8c8', 0.02);
-    [[0.48, 0.5, 0.42], [0.38, 0.45, 0.75], [0.27, 0.4, 1.05]].forEach(([r, hh, y]) => mesh(new THREE.ConeGeometry(r, hh, 24), green, g, 0, y, 0));
-    const cols = ['#e5484d', '#ffd36b', '#7fb6e6', '#c7a4f0'];
-    for (let i = 0; i < 12; i++) { const a = i * 2.4, y = 0.35 + (i % 4) * 0.2, r = 0.42 - (i % 4) * 0.08; blob(shiny(cols[i % 4]), 0.04, 0.04, 0.04, Math.sin(a) * r, y, Math.cos(a) * r, g); }
-    const star = mesh(new THREE.OctahedronGeometry(0.08), glow('#ffd36b'), g, 0, 1.32, 0); anims.push({ o: star, kind: 'spin', ph: 0 });
-    return add(g);
-  },
   bouquet(x, z, tag) {
     const g = new THREE.Group(); g.position.set(x, TOP, z);
     const glass = new THREE.MeshPhysicalMaterial({ color: C('#a9cbe0'), transparent: true, opacity: 0.6, roughness: 0.05, clearcoat: 1 });
@@ -1355,7 +1494,7 @@ const ROOM_API = {
   },
   bubbles(n = 12) {
     for (let i = 0; i < n; i++) {
-      const id = ['manya', 'shket', 'peng'][i % 3], p = H3[id].place.position;
+      const id = STUDIO.toys[i % STUDIO.toys.length], p = H3[id].place.position;
       const sp = sprite(TX.bubble, p.x + (Math.random() - 0.5) * 0.9, p.y + 0.5 + Math.random() * 0.5, p.z + 0.35, 0.32 + Math.random() * 0.2, null);
       anims.push({ o: sp, kind: 'rise', x0: sp.position.x, t0: t + i * 0.35, life: 9 + Math.random() * 3, ph: Math.random() * 6, speed: 0.16 });
       BUBBLES.push(sp);
@@ -1398,15 +1537,16 @@ function photo(w, h) {
   return url;
 }
 
-/* ---------- вход в комнату: трое заходят по очереди ---------- */
+/* ---------- вход в комнату: все заходят по очереди ---------- */
 let walkCb = null;
-const WALK = { manya: 'stomp', shket: 'roll', peng: 'waddle' };
+const WALK = { manya: 'stomp', shket: 'roll', peng: 'waddle', bober:'stride' };
 function walkIn(cb) {
-  ['manya', 'shket', 'peng'].forEach((id, i) => {
+  if(reduce){cb?.();return;}
+  ['bober','shket','peng','manya'].forEach((id, i) => {
     const h = H3[id];
     if (!h.place.visible) return;
-    const to = h.place.position.clone(), head = id === 'shket' ? 0 : Math.PI / 2;
-    h.walk = { from: new THREE.Vector3(-3.7 - i * 0.3, to.y, to.z + 0.3), to, ry0: head, ry1: h.place.rotation.y, t0: t + i * 0.55, dur: 1.6, style: WALK[id] };
+    const to = h.place.position.clone(), head = h.paws ? 0 : Math.PI / 2;
+    h.walk = { from: new THREE.Vector3(-3.7 - i * 0.3, to.y, to.z + .08), to, ry0: head, ry1: h.place.rotation.y, t0: t + i * .43, dur: id==='bober'?1.9:id==='shket'?1.58:1.55, style: WALK[id] };
     h.place.position.copy(h.walk.from); h.place.rotation.y = head;
   });
   walkCb = cb || null;
@@ -1455,10 +1595,34 @@ function buildBedroom() {
   return room;
 }
 /* окно с небом, рамой, подоконником и шторками — небо общее для всех окон и меняется со временем суток */
+const flurries=[],festiveLights=[];
+function snowfall(parent,w,h,x=0,y=0,z=.01){
+  const count=w>3?160:38,coords=new Float32Array(count*3);
+  for(let i=0;i<count;i++){
+    coords[3*i]=w*(rnd()-.5);coords[3*i+1]=h*(rnd()-.5);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(coords,3));
+  const snow=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:w>3?.032:.019,transparent:true,opacity:.91,depthWrite:false}));
+  snow.raycast=()=>{};snow.position.set(x,y,z);parent.add(snow);flurries.push({snow,h});
+}
+function festive(room){
+  const g=new THREE.Group();room.add(g);festiveLights.push(g);
+  const c=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-2.8,2.95,-1.34),new THREE.Vector3(0,2.01,-1.32),new THREE.Vector3(2.8,2.95,-1.34));
+  mesh(new THREE.TubeGeometry(c,32,.009,5),flat('#45574b'),g).castShadow=false;
+  for(let i=0;i<17;i++){
+    const p=c.getPoint((i+.5)/17);
+    const color=C(['#ffe09a','#f7a3a2','#81dbbe'][i%3]);
+    const m=new THREE.MeshStandardMaterial({color,emissive:color});
+    const b=mesh(new THREE.SphereGeometry(.041,10,7),m,g,p.x,p.y-.037,p.z);
+    b.scale.y=1.48;b.castShadow=false;bulbs.push(m);
+  }
+}
 function makeWindow(parent, x, y, curtain, w = 1.3, h = 1.5) {
   const winG = new THREE.Group(); winG.position.set(x, y, -1.56); parent.add(winG);
   const sm = new THREE.MeshBasicMaterial({ map: skyMats[0] ? skyMats[0].map : skyTex('day') });
   skyMats.push(sm);
+  snowfall(winG,w,h);
   winG.add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), sm));
   const frameM = flat('#fbf7f0', 0.5);
   for (const [fw, fh, fx, fy] of [[w + 0.12, 0.07, 0, h / 2 + 0.03], [w + 0.12, 0.07, 0, -h / 2 - 0.03], [0.07, h + 0.1, -w / 2 - 0.03, 0], [0.07, h + 0.1, w / 2 + 0.03, 0], [0.05, h, 0, 0], [w, 0.05, 0, 0.05]]) mesh(new THREE.BoxGeometry(fw, fh, 0.06), frameM, winG, fx, fy, 0.03);
@@ -1556,6 +1720,7 @@ let balconyPigeon;
 function buildBalcony() {
   const room = new THREE.Group(); scene.add(room);
   const sm = new THREE.MeshBasicMaterial({ map: skyMats[0] ? skyMats[0].map : skyTex('day') }); skyMats.push(sm);
+  snowfall(room,8,5.8,0,2.5,-1.96);
   mesh(new THREE.PlaneGeometry(20, 12), sm, room, 0, 3.4, -4).castShadow = false;
   floorAt(room, planks('#c99a6a', '#a87a4a', [6, 4]));
   const white = flat('#fbf7f0', 0.5);
@@ -1678,6 +1843,8 @@ function setTod(t, snow = false) {
     skyMats.forEach(m => { m.map = tex; m.needsUpdate = true; });
     if (old) old.dispose();
   }
+  for(const {snow:layer} of flurries)layer.visible=!!snow;
+  for(const g of festiveLights)g.visible=!!snow;
   curTod = t; curSnow = snow;
 }
 
@@ -1705,10 +1872,10 @@ const API = {
     toy.place.updateMatrixWorld(true);
   },
   giftRest(key) {
-    const item=handmade.find(f=>f.id===key)||handmade.find(f=>f.kind!=='bow');
+    const item=handmade.find(f=>f.id===key)||handmade.find(STUDIO.isBedding);
     if(!item){pose('peng',{eyes:'closed',lie:'side',anim:'sleep'});return;}
     cornerFocus=true;
-    for(const id of ['shket','manya','peng','veta'])pose(id,{visible:false});
+    for(const id of [...STUDIO.toys,'veta'])pose(id,{visible:false});
     const location=roomGifts.find(e=>e.item.id===item.id);
     let p=location;
     if(!p){
@@ -1748,7 +1915,7 @@ function stage(setup, ctx, room = 'bedroom') {
   const wasCorner=cornerFocus;
   cornerFocus=false;napFocus=null;
   cornerMeshes.clear();
-  huntTargets = [];
+  huntTargets = [];firTargets=[];
   peekingToy = null;
   Object.values(H3).forEach(h => { h.walk = null; });
   walkCb = null;
@@ -1763,8 +1930,8 @@ function stage(setup, ctx, room = 'bedroom') {
   anims = [];
   skyOpt = {};
   aim = 0;
-  // гостья (Вета) видна, только если сцена её поставила
-  Object.keys(H3).forEach(id => { pose(id, {}); if (H3[id].guest) H3[id].place.visible = false; });
+  // Авторские сценки со старым составом сохраняют свою расстановку. В комнатах семью ставит LAYOUT.
+  Object.keys(H3).forEach(id => { pose(id, {}); if (H3[id].guest || H3[id].cameo) H3[id].place.visible = H3[id].shade.visible = false; });
   if (setup) setup(API, ctx);
   if(room==='bedroom' && (roomGifts.length || cornerFocus)) drawCorner(roomGifts);
   if(wasCorner || cornerFocus){
@@ -1774,7 +1941,8 @@ function stage(setup, ctx, room = 'bedroom') {
   }
   if(room==='bedroom'&&homeItems.lamp==='starLamp'&&!roomGifts.some(e=>e.item.id==='starLamp'))P.findItem({kind:'lamp',color:'#df9a5f'},-1.68,-.87);
   pigeon.visible = !!skyOpt.pigeon;
-  setTod(skyOpt.tod || ctx.tod, !!skyOpt.snow);
+  const season=ctx.now && [11,0,1].includes(ctx.now.getMonth());
+  setTod(skyOpt.tod || ctx.tod, skyOpt.snow??season);
 }
 
 /* ---------- камера ---------- */
@@ -1860,6 +2028,19 @@ let clock, t = 0, dragging = false, paused = false;
 function tick() {
   if (paused) { clock.getDelta(); requestAnimationFrame(tick); return; }
   const dt = Math.min(clock.getDelta(), 0.05); t += dt;
+  if(curSnow&&!reduce){
+    for(const {snow,h} of flurries){
+      if(!shown(snow))continue;
+      const pos=snow.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const y=pos.getY(i)-dt*(.083+(i%7)*.016)*h;
+        pos.setY(i,y< -h/2?y+h:y);
+      }
+      pos.needsUpdate=true;
+    }
+    const intensity=(TOD[curTod]||TOD.day).bulbs;
+    bulbs.forEach((m,i)=>{m.emissiveIntensity=intensity*(1+.35*Math.sin(2*t+i*1.6));});
+  }
   if (!dragging) { az += azV * dt * 0.01; azV *= Math.exp(-dt * 5); az *= Math.exp(-dt * 0.5); }
   aimNow += (aim - aimNow) * (1 - Math.exp(-dt * 3)); target.y = baseTy + aimNow;
   placeCamera();
@@ -1870,14 +2051,21 @@ function tick() {
     if (!reduce && h.anim === 'hop') lift = Math.max(0, Math.sin(t * 5 + i)) * 0.12;
     if (!reduce && h.anim === 'wiggle') rz = Math.sin(t * 4 + i) * 0.12;
     if (h.hop > 0) { h.hop -= dt; lift += Math.sin((0.6 - h.hop) / 0.6 * Math.PI) * 0.25; }
+    let step=0,nod=0;
     if (h.walk) {
       const w = h.walk, p = Math.min(1, Math.max(0, (t - w.t0) / w.dur)), go = Math.min(1, p / 0.8);
-      h.place.position.lerpVectors(w.from, w.to, 1 - (1 - go) * (1 - go));
-      h.place.rotation.y = p < 0.8 ? w.ry0 : w.ry0 + (w.ry1 - w.ry0) * ((p - 0.8) / 0.2);
-      if (p > 0 && p < 0.8 && !reduce) {
-        if (w.style === 'stomp') lift += Math.abs(Math.sin(t * 11)) * 0.08;
-        else if (w.style === 'roll') { rz = Math.sin(t * 10) * 0.08; lift += Math.abs(Math.sin(t * 10)) * 0.03; }
-        else rz = Math.sin(t * 8) * 0.17;
+      const ease=v=>v*v*(3-2*v);
+      const travel=go*(1.4-.4*go);
+      h.place.position.lerpVectors(w.from,w.to,travel);
+      h.place.rotation.y=w.ry0+(w.ry1-w.ry0)*ease(Math.max(0,(p-.63)/.37));
+      if(go>0 && go<1 && !reduce){
+        const beats=w.style==='stride'?3:w.style==='roll'?5:4;
+        const phase=travel*Math.PI*beats;
+        step=Math.sin(phase);nod=Math.sin(phase*2)*Math.sin(Math.PI*go);
+        if(w.style==='stomp'){lift+=step*step*.075;rz=step*.055;}
+        if(w.style==='roll'){rz=nod*.12;lift+=step*step*.105;}
+        if(w.style==='stride'){rz=nod*.023;lift+=step*step*.022;}
+        if(w.style==='waddle'){rz=-step*.16;h.place.position.x+=step*.065;lift+=step*step*.05;}
       }
       if (p >= 1) {
         h.walk = null;
@@ -1885,6 +2073,20 @@ function tick() {
       }
     }
     h.body.scale.set(1 + 0.06 * h.sq - br * 0.5, 1 - 0.09 * h.sq + br, 1 + 0.06 * h.sq - br * 0.5);
+    if(!h.lying){
+      if(h.paws)h.paws.forEach(p=>{
+        const u=p.userData;
+        p.rotation.z=u.sx*u.sz*step*(h.id==='bober'?.48:.73);
+        u.paw.position.y=-.16+Math.max(0,u.sx*u.sz*nod)*.065;
+      });
+      if(h.ears)h.ears.forEach((ear,j)=>ear.rotation.z=(j?1:-1)*(-.3+step*.1-nod*.13-h.sq*.09));
+      const idle=reduce||h.anim==='sleep'?0:.017*Math.sin(t*1.83+i);
+      h.head.rotation.z=h.tilt+idle-nod*.044-h.sq*.055;
+    }
+    if(h.shade.visible){
+      h.shade.position.x=h.place.position.x;h.shade.position.z=h.place.position.z;
+      h.shade.rotation.y=h.place.rotation.y;h.shade.material.opacity=Math.max(.12,.95-lift*2);
+    }
     h.body.position.y = lift; h.body.rotation.z = rz;
     if (h.blinks) {
       if (t > h.nextBlink) { h.blinkAt = t; h.nextBlink = t + 2.5 + Math.random() * 3.5; }
@@ -1933,6 +2135,11 @@ function init(container) {
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
   SPH = new THREE.SphereGeometry(1, 40, 28);
   makeTextures();
+  TX.contact=canvasTex(64,64,c=>{
+    const grad=c.createRadialGradient(32,32,1,32,32,31);
+    grad.addColorStop(0,'rgba(63,31,20,.46)');grad.addColorStop(.58,'rgba(63,31,20,.19)');grad.addColorStop(1,'rgba(63,31,20,0)');
+    c.fillStyle=grad;c.fillRect(0,0,64,64);
+  });
   {
     const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
     const g = new THREE.SphereGeometry(10, 32, 16), p = g.attributes.position, col = new Float32Array(p.count * 3), tc = new THREE.Color();
@@ -1951,10 +2158,13 @@ function init(container) {
   ROOMS.balcony = buildBalcony();
   ROOMS.hall = buildHall();
   ROOMS.pantry = buildPantry();
+  for(const id of ['bath','kitchen','hall','pantry'])festive(ROOMS[id]);
   setRoom('bedroom');
   props = new THREE.Group(); scene.add(props);
-  [makeManya(), makeShket(), makePenguin(), makeVeta()].forEach(h => {
+  [makeManya(), makeCapybara('shket'), makePenguin(), makeVeta(), makeCapybara('bober')].forEach(h => {
     H3[h.id] = h; scene.add(h.place);
+    const shade=new THREE.Mesh(new THREE.PlaneGeometry(h.paws?1.64:1.28,1.15),new THREE.MeshBasicMaterial({map:TX.contact,transparent:true,depthWrite:false}));
+    shade.rotation.x=-Math.PI/2;shade.raycast=()=>{};scene.add(shade);h.shade=shade;
     h.sq = 0; h.sqv = 0; h.hop = 0; h.nextBlink = 1 + Math.random() * 3; h.acc = [];
     h.place.traverse(o => { o.userData.hero = h.id; });
   });
@@ -1976,6 +2186,17 @@ window.WORLD = {
   init, stage, setTod, pose, pickHero, pickPoint, heroScreen, react, snapshot, restoreSize, walkIn, photo, cook: COOK_API, room: ROOM_API,
   onFrame(cb) { frameCbs.push(cb); },
   setOutfit(o) { outfit = o || {}; },
+  setWinter(data){winter=data;},
+  slotAt(x,y){
+    const r=box.getBoundingClientRect();
+    let near=null,dist=Infinity;
+    for(const ball of firTargets){
+      const v=ball.getWorldPosition(new THREE.Vector3()).project(camera);
+      const d=Math.hypot(x-r.left-r.width*(1+v.x)/2,y-r.top-r.height*(1-v.y)/2);
+      if(d<Math.max(22,r.width*.055)&&d<dist){near=ball.userData.slot;dist=d;}
+    }
+    return near;
+  },
   setHomeItems(items) { homeItems=items; },
   setStudio(items,entries) {handmade=items;roomGifts=entries;},
   cornerPosition,
@@ -1992,6 +2213,7 @@ window.WORLD = {
       model.rotation.y=p.turn*Math.PI/2;
     }
   },
+  visible(id){return H3[id]?.place.visible;},
   heroWorld(id) { return H3[id].place.position.clone(); },
   hidingLabels(room) { return huntRooms[room].map(([,label])=>label); },
   hidingSpotAt(x,y){
