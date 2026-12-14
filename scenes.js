@@ -46,6 +46,13 @@ const P = () => CONFIG.penguin;
 const HR = 3600e3;
 const evening = c => c.tod === 'evening' || c.tod === 'night';
 const FILMS = {
+  boberFilmV1: {
+    id:'boberFilmV1', title:'По документам — Бобер',
+    src:'media/bober-film-v1.mp4', poster:'media/bober-film-v1.jpg',
+    intro:'Вета, помнишь, кто первым заметил капибарку? Шкет до сих пор уверен, что ты ходила в магазин за его старшим братом.',
+    endText:'Шкет решил, что теперь будет ходить сам. На Бобре.',
+    credits:'Оригинальная музыка «Вальс Бобра». Реплики Веты синтезированы с её согласия.',
+  },
   penguinFilmV1: {
     id: 'penguinFilmV1', title: 'Пингвин тоже свой',
     src: 'media/penguin-film-v1.mp4', poster: 'media/penguin-film-v1.jpg',
@@ -66,7 +73,7 @@ const FILMS = {
     ],
   },
 };
-const FILM = FILMS.vetaFilmV2;
+const FILM = FILMS.boberFilmV1;
 const months = n => `${n} ${plural(n, ['месяц', 'месяца', 'месяцев'])}`;
 const years = n => `${n} ${plural(n, ['год', 'года', 'лет'])}`;
 
@@ -87,6 +94,11 @@ function cinemaSetup(W) {
   W.P.screenLight(0.05, W.TOP + 0.45, 0.4);
 }
 const SCENES = [
+  {
+    id:FILMS.boberFilmV1.id, title:FILMS.boberFilmV1.title, rarity:'common', hint:'третья серия нашего мультика',
+    when:()=>false, setup:W=>family(W),
+    text:()=>'Мы с Ветой нашли в магазине капибару. По документам он Бобер. А по версии Шкета — его старший брат.',
+  },
   {
     id: FILMS.penguinFilmV1.id, title: FILMS.penguinFilmV1.title, rarity: 'common', hint: 'наш первый мультик',
     when: () => false,

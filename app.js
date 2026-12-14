@@ -321,13 +321,16 @@ function arrive() {
     show(true);
     return;
   }
-  const premiere = !state.seen[S.FILM.id];
+  // Премьера ждёт пробуждения и не заменяет открытку при коротком возврате 19 декабря.
+  const festiveDay = WINTER.special(now());
+  const surpriseDue = festiveDay && !state.seen.ourDecember;
+  const keepPostcard = festiveDay && state.cur?.id === 'ourDecember' && away <= AWAY_MS;
+  const premiere = !state.seen[S.FILM.id] && !state.bedSince && !surpriseDue && !keepPostcard;
   if(state.bedSince && state.cur && !premiere){
     if(t-state.bedSince>=2*3600e3){room='bedroom';wakeUp();state.last=t;save();}
     else if(mode!=='sleep'){toggleSleep();}
     return;
   }
-  const surpriseDue = WINTER.special(now()) && !state.seen.ourDecember;
   if (premiere || surpriseDue || !state.cur || away > AWAY_MS || (mode==='scene' && !state.seen.bigBrother && state.seen.vetaDoll && !state.walkOut && state.cur?.id!=='ourDecember')) {
     const first = !state.cur;
     const ctx = ctxNow({ away, first });
